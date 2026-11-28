@@ -172,3 +172,25 @@ register_preset(
         description="YOLOX-tiny official Megvii pretrained on COCO (80 classes, 32.8 mAP)",
     )
 )
+
+for _arch, _size, _desc in (
+    ("m", (640, 640), "YOLOX-m official Megvii pretrained on COCO (80 classes)"),
+    ("l", (640, 640), "YOLOX-l official Megvii pretrained on COCO (80 classes)"),
+    ("x", (640, 640), "YOLOX-x official Megvii pretrained on COCO (80 classes)"),
+):
+    register_preset(
+        ModelWeightPreset(
+            name=f"yolox_{_arch}",
+            family="yolox",
+            arch=_arch,
+            builder_fn="build_yolox",
+            num_classes=80,
+            url=f"https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_{_arch}.pth",
+            cache_hints=(f"checkpoints/downloads/yolox_{_arch}.pth",),
+            color_space="BGR",
+            mean=(0.0, 0.0, 0.0),
+            std=(1.0, 1.0, 1.0),
+            input_size=_size,
+            description=_desc,
+        )
+    )

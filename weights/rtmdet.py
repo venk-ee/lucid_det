@@ -110,3 +110,32 @@ register_preset(
         description="RTMDet-tiny pretrained on COCO (80 classes, 33.2 mAP)",
     )
 )
+
+for _arch, _url, _desc in (
+    (
+        "m",
+        "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_m_syncbn_fast_8xb32-300e_coco/rtmdet_m_syncbn_fast_8xb32-300e_coco_20230102_135952-40af4fe8.pth",
+        "RTMDet-m pretrained on COCO (80 classes)",
+    ),
+    (
+        "l",
+        "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_l_syncbn_fast_8xb32-300e_coco/rtmdet_l_syncbn_fast_8xb32-300e_coco_20230102_135928-ee3abdc4.pth",
+        "RTMDet-l pretrained on COCO (80 classes)",
+    ),
+):
+    register_preset(
+        ModelWeightPreset(
+            name=f"rtmdet_{_arch}",
+            family="rtmdet",
+            arch=_arch,
+            builder_fn="build_rtmdet",
+            num_classes=80,
+            url=_url,
+            cache_hints=(),
+            color_space="RGB",
+            mean=(123.675, 116.28, 103.53),
+            std=(58.395, 57.12, 57.375),
+            input_size=(640, 640),
+            description=_desc,
+        )
+    )

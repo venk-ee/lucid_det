@@ -49,6 +49,8 @@ def safe_load_checkpoint(path: str, device: torch.device = torch.device("cpu")) 
             return super().find_class(module, name)
 
     class SafePickleModule:
+        Unpickler = SafeUnpickler
+
         @staticmethod
         def load(f: Any, **kwargs: Any) -> Any:
             return SafeUnpickler(f).load()
