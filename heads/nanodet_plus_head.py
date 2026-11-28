@@ -3,26 +3,15 @@ NanoDetPlusHead: Depthwise separable anchor-free detection head with DFL Integra
 """
 
 import math
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from functools import partial
+from typing import Callable, List, Sequence, Tuple, Union
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
 from backbones.common import DepthwiseSeparableConv
-from core.outputs import DetectionOutput
-
-
-@dataclass
-class NanoDetPlusOutput(DetectionOutput):
-    """
-    Extended DetectionOutput carrying raw DFL distribution logits and optional
-    training-only AGM auxiliary outputs while preserving full DetectionOutput compatibility.
-    """
-
-    pred_dist: Optional[torch.Tensor] = None
-    aux_outputs: Optional[Dict[str, Any]] = None
+from core.outputs import NanoDetPlusOutput
 
 
 class Integral(nn.Module):
@@ -61,7 +50,7 @@ class NanoDetPlusHead(nn.Module):
         strides: Feature pyramid strides (default: (8, 16, 32, 64)).
         reg_max: Maximum discrete DFL bin index (default: 7 -> 8 bins per side).
         kernel_size: Depthwise conv kernel size (default: 5).
-        activation: Activation name ('LeakyReLU', 'ReLU', 'SiLU').
+        act_layer: Zero-argument callable creating an activation module.
     """
 
     def __init__(
@@ -73,7 +62,7 @@ class NanoDetPlusHead(nn.Module):
         strides: Sequence[int] = (8, 16, 32, 64),
         reg_max: int = 7,
         kernel_size: int = 5,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
     ) -> None:
         super().__init__()
         self.num_classes = num_classes
@@ -102,7 +91,7 @@ class NanoDetPlusHead(nn.Module):
                         c_in if idx == 0 else feat_channels,
                         feat_channels,
                         kernel_size=kernel_size,
-                        act_type=activation,
+                        act_layer=act_layer,
                         bn_momentum=0.1,
                         bn_eps=1e-5,
                     )

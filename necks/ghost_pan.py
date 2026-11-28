@@ -4,7 +4,8 @@ Lightweight top-down + bottom-up feature pyramid using GhostBlocks and depthwise
 """
 
 import math
-from typing import List, Sequence, Tuple
+from functools import partial
+from typing import Callable, List, Sequence, Tuple
 
 import torch
 import torch.nn as nn
@@ -20,7 +21,7 @@ def _conv_bn_act(
     stride: int = 1,
     padding: int = 0,
     groups: int = 1,
-    activation: str = "LeakyReLU",
+    act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
     act: bool = True,
 ) -> ConvModule:
     return ConvModule(
@@ -31,7 +32,7 @@ def _conv_bn_act(
         padding=padding,
         groups=groups,
         act=act,
-        act_type=activation,
+        act_layer=act_layer,
         bn_momentum=0.1,
         bn_eps=1e-5,
     )
@@ -42,14 +43,14 @@ def _dw_conv(
     out_channels: int,
     kernel_size: int = 5,
     stride: int = 1,
-    activation: str = "LeakyReLU",
+    act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
 ) -> DepthwiseSeparableConv:
     return DepthwiseSeparableConv(
         in_channels,
         out_channels,
         kernel_size=kernel_size,
         stride=stride,
-        act_type=activation,
+        act_layer=act_layer,
         bn_momentum=0.1,
         bn_eps=1e-5,
     )
@@ -66,7 +67,7 @@ class GhostModule(nn.Module):
         ratio: int = 2,
         dw_size: int = 3,
         stride: int = 1,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
         act: bool = True,
     ) -> None:
         super().__init__()
@@ -80,7 +81,7 @@ class GhostModule(nn.Module):
             kernel_size=kernel_size,
             stride=stride,
             padding=kernel_size // 2,
-            activation=activation,
+            act_layer=act_layer,
             act=act,
         )
         self.cheap_operation = _conv_bn_act(
@@ -90,7 +91,7 @@ class GhostModule(nn.Module):
             stride=1,
             padding=dw_size // 2,
             groups=init_channels,
-            activation=activation,
+            act_layer=act_layer,
             act=act,
         )
 
@@ -111,11 +112,11 @@ class GhostBottleneck(nn.Module):
         out_channels: int,
         dw_kernel_size: int = 3,
         stride: int = 1,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
     ) -> None:
         super().__init__()
         self.stride = stride
-        self.ghost1 = GhostModule(in_channels, mid_channels, activation=activation, act=True)
+        self.ghost1 = GhostModule(in_channels, mid_channels, act_layer=act_layer, act=True)
 
         if stride > 1:
             self.conv_dw = _conv_bn_act(
@@ -130,7 +131,7 @@ class GhostBottleneck(nn.Module):
         else:
             self.conv_dw = nn.Identity()
 
-        self.ghost2 = GhostModule(mid_channels, out_channels, activation=activation, act=False)
+        self.ghost2 = GhostModule(mid_channels, out_channels, act_layer=act_layer, act=False)
 
         if in_channels == out_channels and stride == 1:
             self.shortcut = nn.Identity()
@@ -169,12 +170,12 @@ class GhostBlocks(nn.Module):
         kernel_size: int = 5,
         num_blocks: int = 1,
         use_res: bool = False,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
     ) -> None:
         super().__init__()
         self.use_res = use_res and (in_channels == out_channels)
         self.reduce_conv = (
-            _conv_bn_act(in_channels, out_channels, kernel_size=1, activation=activation)
+            _conv_bn_act(in_channels, out_channels, kernel_size=1, act_layer=act_layer)
             if in_channels != out_channels
             else nn.Identity()
         )
@@ -185,7 +186,7 @@ class GhostBlocks(nn.Module):
                 out_channels,
                 dw_kernel_size=kernel_size,
                 stride=1,
-                activation=activation,
+                act_layer=act_layer,
             )
             for _ in range(num_blocks)
         ]
@@ -209,7 +210,7 @@ class GhostPAN(nn.Module):
         kernel_size: Depthwise kernel size inside GhostBlocks and downsamples.
         expand: Expansion factor inside GhostBottlenecks.
         num_extra_level: Number of extra stride-2 levels appended after PAN (default: 1 -> P6).
-        activation: Activation function name ('LeakyReLU', 'ReLU', 'SiLU').
+        act_layer: Zero-argument callable creating an activation module.
     """
 
     def __init__(
@@ -220,7 +221,7 @@ class GhostPAN(nn.Module):
         kernel_size: int = 5,
         expand: int = 1,
         num_extra_level: int = 1,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
         in_strides: Sequence[int] = (8, 16, 32),
     ) -> None:
         super().__init__()
@@ -235,7 +236,7 @@ class GhostPAN(nn.Module):
 
         self.reduce_layers = nn.ModuleList(
             [
-                _conv_bn_act(c, out_channels, kernel_size=1, activation=activation)
+                _conv_bn_act(c, out_channels, kernel_size=1, act_layer=act_layer)
                 for c in self.in_channels
             ]
         )
@@ -249,7 +250,7 @@ class GhostPAN(nn.Module):
                     kernel_size=kernel_size,
                     num_blocks=num_csp_blocks,
                     use_res=False,
-                    activation=activation,
+                    act_layer=act_layer,
                 )
                 for _ in range(len(self.in_channels) - 1, 0, -1)
             ]
@@ -262,7 +263,7 @@ class GhostPAN(nn.Module):
                     out_channels,
                     kernel_size=kernel_size,
                     stride=2,
-                    activation=activation,
+                    act_layer=act_layer,
                 )
                 for _ in range(len(self.in_channels) - 1)
             ]
@@ -277,7 +278,7 @@ class GhostPAN(nn.Module):
                     kernel_size=kernel_size,
                     num_blocks=num_csp_blocks,
                     use_res=False,
-                    activation=activation,
+                    act_layer=act_layer,
                 )
                 for _ in range(len(self.in_channels) - 1)
             ]
@@ -293,7 +294,7 @@ class GhostPAN(nn.Module):
                     out_channels,
                     kernel_size=kernel_size,
                     stride=2,
-                    activation=activation,
+                    act_layer=act_layer,
                 )
             )
             self.extra_lvl_out_conv.append(
@@ -302,7 +303,7 @@ class GhostPAN(nn.Module):
                     out_channels,
                     kernel_size=kernel_size,
                     stride=2,
-                    activation=activation,
+                    act_layer=act_layer,
                 )
             )
 

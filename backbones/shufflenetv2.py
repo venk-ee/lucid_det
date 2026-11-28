@@ -3,12 +3,11 @@ ShuffleNetV2 backbone for NanoDet-Plus.
 Pure PyTorch implementation with ONNX-safe channel shuffle and configurable width multipliers.
 """
 
-from typing import Dict, List, Sequence, Tuple
+from functools import partial
+from typing import Callable, Dict, List, Sequence, Tuple
 
 import torch
 import torch.nn as nn
-
-from backbones.common import make_activation
 
 
 def channel_shuffle(x: torch.Tensor, groups: int = 2) -> torch.Tensor:
@@ -34,7 +33,7 @@ class ShuffleV2Block(nn.Module):
         in_channels: int,
         out_channels: int,
         stride: int,
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
     ) -> None:
         super().__init__()
         if stride not in (1, 2):
@@ -62,7 +61,7 @@ class ShuffleV2Block(nn.Module):
                     in_channels, branch_features, kernel_size=1, stride=1, padding=0, bias=False
                 ),
                 nn.BatchNorm2d(branch_features),
-                make_activation(activation),
+                act_layer(),
             )
         else:
             self.branch1 = nn.Identity()
@@ -71,7 +70,7 @@ class ShuffleV2Block(nn.Module):
         self.branch2 = nn.Sequential(
             nn.Conv2d(branch2_in, branch_features, kernel_size=1, stride=1, padding=0, bias=False),
             nn.BatchNorm2d(branch_features),
-            make_activation(activation),
+            act_layer(),
             nn.Conv2d(
                 branch_features,
                 branch_features,
@@ -86,7 +85,7 @@ class ShuffleV2Block(nn.Module):
                 branch_features, branch_features, kernel_size=1, stride=1, padding=0, bias=False
             ),
             nn.BatchNorm2d(branch_features),
-            make_activation(activation),
+            act_layer(),
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -105,7 +104,7 @@ class ShuffleNetV2(nn.Module):
     Args:
         arch: Width multiplier preset ('0.5x', '1.0x', '1.5x', '2.0x').
         out_stages: 1-based stage indices to output (default: (2, 3, 4) -> strides (8, 16, 32)).
-        activation: Activation name ('LeakyReLU', 'ReLU', 'SiLU').
+        act_layer: Zero-argument callable creating an activation module.
         frozen_stages: Number of stages to freeze (-1 freezes nothing, 0 freezes stem).
     """
 
@@ -120,7 +119,7 @@ class ShuffleNetV2(nn.Module):
         self,
         arch: str = "1.0x",
         out_stages: Sequence[int] = (2, 3, 4),
-        activation: str = "LeakyReLU",
+        act_layer: Callable[[], nn.Module] = partial(nn.LeakyReLU, 0.1, inplace=True),
         frozen_stages: int = -1,
     ) -> None:
         super().__init__()
@@ -142,18 +141,18 @@ class ShuffleNetV2(nn.Module):
         self.conv1 = nn.Sequential(
             nn.Conv2d(3, in_channels, kernel_size=3, stride=2, padding=1, bias=False),
             nn.BatchNorm2d(in_channels),
-            make_activation(activation),
+            act_layer(),
         )
         self.maxpool = nn.MaxPool2d(kernel_size=3, stride=2, padding=1)
 
         self.stage2 = self._make_stage(
-            in_channels, stage_out_channels[1], stage_repeats[0], activation
+            in_channels, stage_out_channels[1], stage_repeats[0], act_layer
         )
         self.stage3 = self._make_stage(
-            stage_out_channels[1], stage_out_channels[2], stage_repeats[1], activation
+            stage_out_channels[1], stage_out_channels[2], stage_repeats[1], act_layer
         )
         self.stage4 = self._make_stage(
-            stage_out_channels[2], stage_out_channels[3], stage_repeats[2], activation
+            stage_out_channels[2], stage_out_channels[3], stage_repeats[2], act_layer
         )
 
         all_channels = {
@@ -173,15 +172,13 @@ class ShuffleNetV2(nn.Module):
         in_channels: int,
         out_channels: int,
         repeats: int,
-        activation: str,
+        act_layer: Callable[[], nn.Module],
     ) -> nn.Sequential:
         layers: List[nn.Module] = [
-            ShuffleV2Block(in_channels, out_channels, stride=2, activation=activation)
+            ShuffleV2Block(in_channels, out_channels, stride=2, act_layer=act_layer)
         ]
         for _ in range(repeats - 1):
-            layers.append(
-                ShuffleV2Block(out_channels, out_channels, stride=1, activation=activation)
-            )
+            layers.append(ShuffleV2Block(out_channels, out_channels, stride=1, act_layer=act_layer))
         return nn.Sequential(*layers)
 
     def _init_weights(self) -> None:
