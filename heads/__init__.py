@@ -7,6 +7,7 @@ from typing import Any, Dict, Type
 
 import torch.nn as nn
 
+from heads.nanodet_plus_head import NanoDetPlusHead, NanoDetPlusOutput
 from heads.sep_bn_head import SepBNHead
 from heads.yolov1_head import YOLOv1Head
 from heads.yolox_head import YOLOXHead
@@ -19,6 +20,8 @@ HEAD_MAP: Dict[str, Type[nn.Module]] = {
     "yolox": YOLOXHead,
     "yolov1_head": YOLOv1Head,
     "yolov1": YOLOv1Head,
+    "nanodet_plus_head": NanoDetPlusHead,
+    "nanodet_plus": NanoDetPlusHead,
 }
 
 
@@ -43,6 +46,8 @@ __all__ = [
     "SepBNHead",
     "YOLOXHead",
     "YOLOv1Head",
+    "NanoDetPlusHead",
+    "NanoDetPlusOutput",
     "HEAD_MAP",
     "build_head",
 ]

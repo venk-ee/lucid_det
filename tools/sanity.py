@@ -18,8 +18,8 @@ if ROOT not in sys.path:
 
 import torch
 
-from losses import GIoULoss, QualityFocalLoss, YOLOv1Loss, det_loss
-from models import YOLOX, RTMDet, YOLOv1
+from losses import GIoULoss, NanoDetPlusLoss, QualityFocalLoss, YOLOv1Loss, det_loss
+from models import YOLOX, NanoDetPlus, RTMDet, YOLOv1
 
 
 def run_rtmdet_sanity(
@@ -186,6 +186,55 @@ def run_yolov1_sanity(
         torch.cuda.empty_cache()
 
 
+def run_nanodet_plus_sanity(
+    device: torch.device, arch: str = "m", num_classes: int = 80, batch_size: int = 1
+) -> None:
+    print(f"\n--- [NanoDetPlus] arch={arch}, classes={num_classes} ---")
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+    model = NanoDetPlus(arch=arch, num_classes=num_classes).to(device)
+    total_params = sum(p.numel() for p in model.parameters())
+    print(f"  Params: {total_params:,}")
+
+    model.train()
+    dummy_imgs = torch.randn(batch_size, 3, 416, 416, device=device)
+    outputs = model(dummy_imgs, training_override=True)
+
+    dummy_gt_boxes = [
+        torch.tensor([[40.0, 40.0, 180.0, 180.0]], device=device) for _ in range(batch_size)
+    ]
+    dummy_gt_labels = [torch.tensor([0], device=device) for _ in range(batch_size)]
+
+    loss_fn = NanoDetPlusLoss()
+    total_loss, loss_dict = loss_fn(outputs, dummy_gt_boxes, dummy_gt_labels)
+    print(
+        f"  Train Loss: Total={total_loss.item():.4f} | Cls={loss_dict['loss_cls'].item():.4f} "
+        f"| Box={loss_dict['loss_box'].item():.4f} | DFL={loss_dict['loss_dfl'].item():.4f}"
+    )
+
+    assert torch.isfinite(total_loss), "Loss must be finite!"
+    model.zero_grad()
+    total_loss.backward()
+
+    grads = [p.grad.norm().item() for p in model.parameters() if p.grad is not None]
+    assert len(grads) > 0, "No gradients computed!"
+    print(f"  Backward pass OK ({len(grads)} tensors with gradients)")
+
+    model.eval()
+    with torch.no_grad():
+        infer_out = model(dummy_imgs, training_override=False)
+    detections = (
+        infer_out.detections if hasattr(infer_out, "detections") else infer_out["detections"]
+    )
+    assert len(detections) == batch_size
+    print(f"  Inference NMS decoding OK (Batch={len(detections)})")
+    print(f"  [PASS] NanoDetPlus ({arch}) PASSED")
+
+    del model, dummy_imgs, outputs, total_loss
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+
+
 def main() -> None:
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"PyTorch Version: {torch.__version__} | Device: {device}")
@@ -206,7 +255,12 @@ def main() -> None:
     # 3. YOLOv1
     run_yolov1_sanity(device, num_classes=20, S=7, B=2)
 
-    print(f"\nALL 3 MODEL FAMILIES (RTMDet, YOLOX, YOLOv1) PASSED ON {device.type.upper()}!")
+    # 4. NanoDetPlus
+    run_nanodet_plus_sanity(device, arch="m", num_classes=80)
+
+    print(
+        f"\nALL 4 MODEL FAMILIES (RTMDet, YOLOX, YOLOv1, NanoDetPlus) PASSED ON {device.type.upper()}!"
+    )
 
 
 if __name__ == "__main__":

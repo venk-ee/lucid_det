@@ -6,6 +6,7 @@ Top-level model exports: from models import RTMDet, YOLOX, YOLOv1, build_detecto
 from typing import Any, Dict, Type, Union
 
 from core.outputs import DetectionOutput
+from models.nanodet_plus import NanoDetPlus
 from models.rtmdet import RTMDet
 from models.single_stage import SingleStageDetector
 from models.yolov1 import YOLOv1
@@ -15,6 +16,7 @@ MODEL_MAP: Dict[str, Type[SingleStageDetector]] = {
     "rtmdet": RTMDet,
     "yolox": YOLOX,
     "yolov1": YOLOv1,
+    "nanodet_plus": NanoDetPlus,
 }
 
 
@@ -63,10 +65,16 @@ def build_yolov1(**kwargs: Any) -> YOLOv1:
     return YOLOv1(**kwargs)
 
 
+def build_nanodet_plus(**kwargs: Any) -> NanoDetPlus:
+    """Convenience builder forwarding directly to NanoDetPlus."""
+    return NanoDetPlus(**kwargs)
+
+
 __all__ = [
     "RTMDet",
     "YOLOX",
     "YOLOv1",
+    "NanoDetPlus",
     "SingleStageDetector",
     "DetectionOutput",
     "MODEL_MAP",
@@ -74,4 +82,5 @@ __all__ = [
     "build_rtmdet",
     "build_yolox",
     "build_yolov1",
+    "build_nanodet_plus",
 ]

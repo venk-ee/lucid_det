@@ -9,9 +9,21 @@ import torch
 import torch.nn as nn
 
 
+def make_activation(name: str = "SiLU") -> nn.Module:
+    """Create a standard activation layer by name ('SiLU', 'LeakyReLU', 'ReLU')."""
+    key = name.lower()
+    if key == "silu":
+        return nn.SiLU(inplace=True)
+    if key == "leakyrelu":
+        return nn.LeakyReLU(negative_slope=0.1, inplace=True)
+    if key == "relu":
+        return nn.ReLU(inplace=True)
+    raise ValueError(f"Unsupported activation '{name}'. Choose from SiLU, LeakyReLU, ReLU.")
+
+
 class ConvModule(nn.Module):
     """
-    Standard Convolution + BatchNorm2d + SiLU activation.
+    Standard Convolution + BatchNorm2d + activation.
     Exposes .conv and .bn for easy level weight sharing in detection heads.
     """
 
@@ -26,6 +38,9 @@ class ConvModule(nn.Module):
         groups: int = 1,
         bias: bool = False,
         act: bool = True,
+        act_type: str = "SiLU",
+        bn_momentum: float = 0.03,
+        bn_eps: float = 0.001,
     ) -> None:
         super().__init__()
         if padding is None:
@@ -40,8 +55,8 @@ class ConvModule(nn.Module):
             groups=groups,
             bias=bias,
         )
-        self.bn = nn.BatchNorm2d(out_channels, momentum=0.03, eps=0.001)
-        self.act = nn.SiLU(inplace=True) if act else nn.Identity()
+        self.bn = nn.BatchNorm2d(out_channels, momentum=bn_momentum, eps=bn_eps)
+        self.act = make_activation(act_type) if act else nn.Identity()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.act(self.bn(self.conv(x)))
@@ -50,7 +65,7 @@ class ConvModule(nn.Module):
 class DepthwiseSeparableConv(nn.Module):
     """
     Depthwise convolution followed by pointwise (1x1) convolution,
-    each equipped with BatchNorm and SiLU activation.
+    each equipped with BatchNorm and configurable activation.
     """
 
     def __init__(
@@ -60,6 +75,9 @@ class DepthwiseSeparableConv(nn.Module):
         kernel_size: int = 3,
         stride: int = 1,
         padding: Optional[int] = None,
+        act_type: str = "SiLU",
+        bn_momentum: float = 0.03,
+        bn_eps: float = 0.001,
     ) -> None:
         super().__init__()
         if padding is None:
@@ -71,8 +89,20 @@ class DepthwiseSeparableConv(nn.Module):
             stride=stride,
             padding=padding,
             groups=in_channels,
+            act_type=act_type,
+            bn_momentum=bn_momentum,
+            bn_eps=bn_eps,
         )
-        self.pw = ConvModule(in_channels, out_channels, kernel_size=1, stride=1, padding=0)
+        self.pw = ConvModule(
+            in_channels,
+            out_channels,
+            kernel_size=1,
+            stride=1,
+            padding=0,
+            act_type=act_type,
+            bn_momentum=bn_momentum,
+            bn_eps=bn_eps,
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.pw(self.dw(x))
