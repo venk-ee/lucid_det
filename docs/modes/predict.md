@@ -19,7 +19,7 @@ Run single-image inference from the CLI with [`tools/infer.py`](../../tools/infe
 | Flag | Default | Description |
 | :--- | :--- | :--- |
 | `--img` | required | Path to input image |
-| `--weights` | required | Path to `.pth` checkpoint |
+| `--weights` | required | Path to `.pth`, `.pt`, or `.safetensors` checkpoint |
 | `--family` | from checkpoint (or `rtmdet`) | Detector family: `rtmdet`, `yolox`, `yolov1` |
 | `--arch` | from checkpoint (or `tiny`) | Architecture scale variant |
 | `--img-size` | from checkpoint (or `640`) | Square inference resolution |

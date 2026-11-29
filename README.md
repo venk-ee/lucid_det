@@ -35,7 +35,25 @@ Pure PyTorch object detection library with **RTMDet**, **YOLOX**, **NanoDet-Plus
 ```bash
 uv sync
 ./train.sh python tools/sanity.py
-./train.sh rtmdet --arch s --epochs 100 --batch-size 16
+
+# Convert official RTMDet-s / YOLOX-s weights (.pth or .safetensors)
+./train.sh python tools/convert_weights.py --preset rtmdet_s --format safetensors
+
+# Run inference
+./train.sh python tools/infer.py \
+  --img data/coco8/images/val/000000000036.jpg \
+  --weights checkpoints/rtmdet_s.safetensors \
+  --out outputs/pred_rtmdet.jpg
 ```
 
-For `coco8` smoke tests, weight conversion (`tools/convert_weights.py`), and inference (`tools/infer.py`), see [docs/quickstart.md](docs/quickstart.md).
+```python
+import torch
+from models import build_detector
+
+model = build_detector("rtmdet", arch="s", num_classes=80, checkpoint="checkpoints/rtmdet_s.safetensors").eval()
+out = model(torch.randn(1, 3, 640, 640))
+```
+
+Pretrained `.safetensors` checkpoints are also available on Hugging Face at [`venk-0/luciddet-weights`](https://huggingface.co/venk-0/luciddet-weights).
+
+For training (`./train.sh rtmdet --arch s --epochs 100 --batch-size 16`), `coco8` smoke tests, and custom datasets, see [docs/quickstart.md](docs/quickstart.md).

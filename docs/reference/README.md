@@ -16,5 +16,5 @@ Package-by-package map of `lucid_det` modules and public symbols.
 | `engine` | `ModelEMA`, `COCOEvaluator`, `eval_bbox`, `get_eval_backend`, `load_coco`, `build_lr_scheduler`, `get_warmup_cosine_lambda` | [`engine/__init__.py`](../../engine/__init__.py) |
 | `runners` | `generic_train`, `build_optimizer`, `set_seed`, `train_one_epoch`, `val_one_epoch`, `save_checkpoint`, `load_checkpoint` | [`runners/__init__.py`](../../runners/__init__.py) |
 | `training_scripts` | `BaseTrainConfig`, `DataConfig`, `OptimConfig`, `EvalConfig`, `add_common_training_args`, `apply_common_training_args` | [`training_scripts/base_config.py`](../../training_scripts/base_config.py) |
-| `weights` | `ModelWeightPreset`, `CheckpointEnvelope`, `ConversionReport`, `WEIGHT_CONVERTERS`, `WEIGHT_PRESETS`, `register_converter`, `register_preset`, `get_converter`, `get_preset`, `list_presets` | [`weights/__init__.py`](../../weights/__init__.py) |
+| `weights` | `ModelWeightPreset`, `CheckpointEnvelope`, `ConversionReport`, `WEIGHT_CONVERTERS`, `WEIGHT_PRESETS`, `get_converter`, `get_preset`, `list_presets` | [`weights/__init__.py`](../../weights/__init__.py) |
 | `tools` | `sanity.py`, `convert_weights.py`, `infer.py`, `convert_voc_to_coco.py`, `make_dummy_data.py` | [`tools/infer.py`](../../tools/infer.py) |
