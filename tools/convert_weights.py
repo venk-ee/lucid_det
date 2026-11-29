@@ -27,11 +27,10 @@ if ROOT not in sys.path:
 
 from models import build_detector
 from weights import (
-    DEFAULT_REGISTRY,
     CheckpointEnvelope,
     ConversionReport,
     ModelWeightPreset,
-    WeightRegistry,
+    get_converter,
     get_preset,
     list_presets,
 )
@@ -113,11 +112,9 @@ def convert_and_verify_preset(
     custom_path: Optional[str] = None,
     device_str: str = "cpu",
     save_format: str = "pth",
-    registry: Optional[WeightRegistry] = None,
 ) -> ConversionReport:
     """Execute complete conversion, strict load verification, and atomic saving for a preset."""
     t0 = time.time()
-    active_registry = registry or DEFAULT_REGISTRY
     primary_ext = "safetensors" if save_format == "safetensors" else "pth"
     out_path = os.path.join(output_dir, f"{preset.name}.{primary_ext}")
     report = ConversionReport(preset_name=preset.name, output_path=out_path)
@@ -132,7 +129,7 @@ def convert_and_verify_preset(
         raw_sd = safe_load_checkpoint(source_path, device=torch.device("cpu"))
 
         # 2. Convert to LucidDet state dict
-        converter = active_registry.get_converter(preset.family)
+        converter = get_converter(preset.family)
         clean_sd = converter(raw_sd, preset)
         report.total_weights_converted = len(clean_sd)
 

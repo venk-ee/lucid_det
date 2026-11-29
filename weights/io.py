@@ -36,7 +36,7 @@ def load_checkpoint_file(
     with safe_open(str(path), framework="pt", device=device) as f:
         raw_meta = f.metadata() or {}
     meta: Dict[str, Any] = json.loads(raw_meta["meta"]) if "meta" in raw_meta else {}
-    return {"model": state_dict, "meta": meta} if meta else state_dict
+    return {"model": state_dict, "meta": meta}
 
 
 def save_checkpoint_file(

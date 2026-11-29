@@ -1,16 +1,16 @@
 """
 LucidDet Model Weights and Checkpoint Converter System.
-Explicitly wires converters and presets into a mutable WeightRegistry dataclass.
 """
 
-from typing import List
+from typing import Any, Callable, Dict, List
+
+import torch
 
 from weights.base import (
     CheckpointEnvelope,
     ConversionReport,
     ModelWeightPreset,
 )
-from weights.registry import ConverterFn, WeightRegistry
 from weights.rtmdet import PRESETS as RTM_PRESETS
 from weights.rtmdet import convert_rtmdet
 from weights.yolov1 import PRESETS as YOLOV1_PRESETS
@@ -18,47 +18,51 @@ from weights.yolov1 import convert_yolov1
 from weights.yolox import PRESETS as YOLOX_PRESETS
 from weights.yolox import convert_yolox
 
+ConverterFn = Callable[[Dict[str, Any], ModelWeightPreset], Dict[str, torch.Tensor]]
 
-def build_default_registry() -> WeightRegistry:
-    """Create the default alterable WeightRegistry with built-in converters and presets."""
-    registry = WeightRegistry(
-        converters={
-            "rtmdet": convert_rtmdet,
-            "yolov1": convert_yolov1,
-            "yolox": convert_yolox,
-        }
-    )
-    for preset in (*RTM_PRESETS, *YOLOV1_PRESETS, *YOLOX_PRESETS):
-        registry.register_preset(preset)
-    return registry
+WEIGHT_CONVERTERS: Dict[str, ConverterFn] = {
+    "rtmdet": convert_rtmdet,
+    "yolov1": convert_yolov1,
+    "yolox": convert_yolox,
+}
 
-
-DEFAULT_REGISTRY = build_default_registry()
-WEIGHT_CONVERTERS = DEFAULT_REGISTRY.converters
-WEIGHT_PRESETS = DEFAULT_REGISTRY.presets
+WEIGHT_PRESETS: Dict[str, ModelWeightPreset] = {
+    preset.name.lower(): preset for preset in (*RTM_PRESETS, *YOLOV1_PRESETS, *YOLOX_PRESETS)
+}
 
 
 def get_converter(family: str) -> ConverterFn:
-    return DEFAULT_REGISTRY.get_converter(family)
+    """Retrieve converter function for a model family."""
+    key = family.lower()
+    if key not in WEIGHT_CONVERTERS:
+        raise KeyError(
+            f"Weight converter for family '{family}' is not registered. "
+            f"Available: {list(WEIGHT_CONVERTERS)}"
+        )
+    return WEIGHT_CONVERTERS[key]
 
 
 def get_preset(name: str) -> ModelWeightPreset:
-    return DEFAULT_REGISTRY.get_preset(name)
+    """Retrieve ModelWeightPreset by name."""
+    key = name.lower()
+    if key not in WEIGHT_PRESETS:
+        raise KeyError(
+            f"Model preset '{name}' is not registered. Available: {list(WEIGHT_PRESETS)}"
+        )
+    return WEIGHT_PRESETS[key]
 
 
 def list_presets() -> List[ModelWeightPreset]:
-    return DEFAULT_REGISTRY.list_presets()
+    """Return all registered presets sorted by name."""
+    return sorted(WEIGHT_PRESETS.values(), key=lambda p: p.name)
 
 
 __all__ = [
     "ModelWeightPreset",
     "CheckpointEnvelope",
     "ConversionReport",
-    "WeightRegistry",
-    "DEFAULT_REGISTRY",
     "WEIGHT_CONVERTERS",
     "WEIGHT_PRESETS",
-    "build_default_registry",
     "get_converter",
     "get_preset",
     "list_presets",

@@ -5,7 +5,7 @@ and inference multi-class NMS decoding.
 """
 
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union
+from typing import Any, Dict, Optional, Sequence, Tuple, Type, TypeVar, Union
 
 import torch
 import torch.nn as nn
@@ -15,7 +15,6 @@ from core.outputs import DetectionOutput
 from weights.io import load_checkpoint_file
 
 T = TypeVar("T", bound="SingleStageDetector")
-_MODEL_META_KEYS = ("arch", "num_classes", "split_size", "num_boxes")
 
 
 class SingleStageDetector(nn.Module):
@@ -33,6 +32,8 @@ class SingleStageDetector(nn.Module):
         nms_thresh: IoU threshold for inference Non-Maximum Suppression.
         max_num: Maximum number of detections retained per image during inference.
     """
+
+    META_KWARGS: Tuple[str, ...] = ("arch", "num_classes")
 
     def __init__(
         self,
@@ -125,11 +126,16 @@ class SingleStageDetector(nn.Module):
 
         state = load_checkpoint_file(path, map_location=map_location, weights_only=weights_only)
         meta = state.get("meta", {}) if isinstance(state, dict) else {}
-
         model_kwargs = dict(kwargs)
-        for key in _MODEL_META_KEYS:
-            if key in meta:
-                model_kwargs.setdefault(key, meta[key])
+        for key in cls.META_KWARGS:
+            val = meta.get(key)
+            if val in (None, ""):
+                continue
+            if key in model_kwargs and model_kwargs[key] != val:
+                raise ValueError(
+                    f"Checkpoint '{key}'={val!r} conflicts with argument '{key}'={model_kwargs[key]!r}."
+                )
+            model_kwargs[key] = val
 
         model = cls(**model_kwargs)
         state_dict = state["model"] if isinstance(state, dict) and "model" in state else state
