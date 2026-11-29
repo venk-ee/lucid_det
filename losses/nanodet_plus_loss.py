@@ -4,7 +4,7 @@ Quality Focal Loss (QFL), Distribution Focal Loss (DFL), GIoU Loss,
 and optional training-only AGM auxiliary supervision.
 """
 
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -67,11 +67,46 @@ class NanoDetPlusLoss(nn.Module):
         self.giou = GIoULoss()
         self.dfl = DistributionFocalLoss(reduction="none")
 
+    def _assign_batch(
+        self,
+        head_out: Any,
+        gt_boxes_list: List[torch.Tensor],
+        gt_labels_list: List[torch.Tensor],
+    ) -> List[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]:
+        pred_cls = head_out["pred_cls"]
+        pred_boxes = head_out["pred_boxes"]
+        centers = head_out["anchor_centers"]
+        strides = head_out["anchor_strides"]
+        if strides.ndim == 1:
+            strides = strides.unsqueeze(-1)
+
+        batch_size, _, num_classes = pred_cls.shape
+        device = pred_cls.device
+        assignments: List[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]] = []
+        for b in range(batch_size):
+            gb = gt_boxes_list[b].to(device)
+            gl = gt_labels_list[b].to(device)
+            assignments.append(
+                dynamic_soft_label_assign(
+                    pred_cls_logits=pred_cls[b].detach().float(),
+                    pred_boxes=pred_boxes[b].detach().float(),
+                    centers=centers.float(),
+                    strides=strides.float(),
+                    gt_boxes=gb,
+                    gt_labels=gl,
+                    num_classes=num_classes,
+                    soft_center_radius=self.soft_center_radius,
+                    topk=self.topk,
+                )
+            )
+        return assignments
+
     def _compute_single_head_loss(
         self,
         head_out: Any,
         gt_boxes_list: List[torch.Tensor],
         gt_labels_list: List[torch.Tensor],
+        assignments: Optional[List[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         pred_cls = head_out["pred_cls"]
         pred_boxes = head_out["pred_boxes"]
@@ -85,7 +120,8 @@ class NanoDetPlusLoss(nn.Module):
             strides = strides.unsqueeze(-1)
 
         batch_size, _, num_classes = pred_cls.shape
-        device = pred_cls.device
+        if assignments is None:
+            assignments = self._assign_batch(head_out, gt_boxes_list, gt_labels_list)
 
         cls_parts: List[torch.Tensor] = []
         box_parts: List[torch.Tensor] = []
@@ -93,20 +129,7 @@ class NanoDetPlusLoss(nn.Module):
         avg_terms: List[torch.Tensor] = []
 
         for b in range(batch_size):
-            gb = gt_boxes_list[b].to(device)
-            gl = gt_labels_list[b].to(device)
-
-            labels, label_weights, bbox_targets, assign_metrics = dynamic_soft_label_assign(
-                pred_cls_logits=pred_cls[b].detach().float(),
-                pred_boxes=pred_boxes[b].detach().float(),
-                centers=centers.float(),
-                strides=strides.float(),
-                gt_boxes=gb,
-                gt_labels=gl,
-                num_classes=num_classes,
-                soft_center_radius=self.soft_center_radius,
-                topk=self.topk,
-            )
+            labels, label_weights, bbox_targets, assign_metrics = assignments[b]
 
             pc_f = pred_cls[b].float()
             pb_f = pred_boxes[b].float()
@@ -149,8 +172,25 @@ class NanoDetPlusLoss(nn.Module):
         gt_boxes_list: List[torch.Tensor],
         gt_labels_list: List[torch.Tensor],
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+        aux_out = getattr(model_out, "aux_outputs", None)
+        if aux_out is None and isinstance(model_out, dict):
+            aux_out = model_out.get("aux_outputs")
+
+        same_grid = (
+            aux_out is not None
+            and aux_out["pred_cls"].shape == model_out["pred_cls"].shape
+        )
+        shared_assignments = (
+            self._assign_batch(aux_out, gt_boxes_list, gt_labels_list)
+            if same_grid
+            else None
+        )
+
         loss_cls, loss_box, loss_dfl, avg_factor = self._compute_single_head_loss(
-            model_out, gt_boxes_list, gt_labels_list
+            model_out,
+            gt_boxes_list,
+            gt_labels_list,
+            assignments=shared_assignments,
         )
         total_loss = (
             self.cls_weight * loss_cls + self.box_weight * loss_box + self.dfl_weight * loss_dfl
@@ -163,13 +203,12 @@ class NanoDetPlusLoss(nn.Module):
             "avg_factor": avg_factor,
         }
 
-        aux_out = getattr(model_out, "aux_outputs", None)
-        if aux_out is None and isinstance(model_out, dict):
-            aux_out = model_out.get("aux_outputs")
-
         if aux_out is not None and self.aux_weight > 0.0:
             aux_cls, aux_box, aux_dfl, _ = self._compute_single_head_loss(
-                aux_out, gt_boxes_list, gt_labels_list
+                aux_out,
+                gt_boxes_list,
+                gt_labels_list,
+                assignments=shared_assignments,
             )
             loss_aux = (
                 self.cls_weight * aux_cls + self.box_weight * aux_box + self.dfl_weight * aux_dfl

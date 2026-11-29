@@ -127,9 +127,7 @@ def dynamic_soft_label_assign(
     orig_pos = v_idx[torch.where(fg)[0]]
 
     labels[orig_pos] = gt_labels[matched_gt]
-    label_weights[orig_pos] = 1.0
-    neg = ~valid
-    label_weights[neg] = 1.0
+    label_weights.fill_(1.0)
     bbox_targets[orig_pos] = gt_boxes[matched_gt]
     assign_metrics[orig_pos] = matched_iou
 
