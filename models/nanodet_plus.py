@@ -144,7 +144,9 @@ class NanoDetPlus(SingleStageDetector):
                 in_strides=backbone_strides,
             )
             aux_strides = tuple(getattr(self.aux_fpn, "strides", strides))
-            main_out_channels = getattr(neck, "out_channels", neck_channels) if neck is not None else in_channels
+            main_out_channels = (
+                getattr(neck, "out_channels", neck_channels) if neck is not None else in_channels
+            )
             if isinstance(main_out_channels, (list, tuple)):
                 aux_head_in_channels: Any = [int(c) + aux_channels for c in main_out_channels]
             else:
@@ -190,8 +192,7 @@ class NanoDetPlus(SingleStageDetector):
                     f"AGM requires matching pyramid levels, got main={len(neck_feats)} and aux={len(aux_feats)}."
                 )
             dual_feats = [
-                torch.cat((f.detach(), aux_f), dim=1)
-                for f, aux_f in zip(neck_feats, aux_feats)
+                torch.cat((f.detach(), aux_f), dim=1) for f, aux_f in zip(neck_feats, aux_feats)
             ]
             outputs.aux_outputs = self.aux_head(dual_feats)
 

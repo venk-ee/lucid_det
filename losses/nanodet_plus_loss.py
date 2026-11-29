@@ -106,7 +106,9 @@ class NanoDetPlusLoss(nn.Module):
         head_out: Any,
         gt_boxes_list: List[torch.Tensor],
         gt_labels_list: List[torch.Tensor],
-        assignments: Optional[List[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]] = None,
+        assignments: Optional[
+            List[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]
+        ] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         pred_cls = head_out["pred_cls"]
         pred_boxes = head_out["pred_boxes"]
@@ -176,14 +178,9 @@ class NanoDetPlusLoss(nn.Module):
         if aux_out is None and isinstance(model_out, dict):
             aux_out = model_out.get("aux_outputs")
 
-        same_grid = (
-            aux_out is not None
-            and aux_out["pred_cls"].shape == model_out["pred_cls"].shape
-        )
+        same_grid = aux_out is not None and aux_out["pred_cls"].shape == model_out["pred_cls"].shape
         shared_assignments = (
-            self._assign_batch(aux_out, gt_boxes_list, gt_labels_list)
-            if same_grid
-            else None
+            self._assign_batch(aux_out, gt_boxes_list, gt_labels_list) if same_grid else None
         )
 
         loss_cls, loss_box, loss_dfl, avg_factor = self._compute_single_head_loss(
