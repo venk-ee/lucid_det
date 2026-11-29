@@ -22,13 +22,14 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from models import build_detector
 from transforms import letterbox_image, unletterbox_boxes_xyxy
+from weights.io import load_checkpoint_file
 
 
 def extract_checkpoint_payload(
     weights_path: str, device: torch.device
 ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]], Optional[Dict[str, Any]], Optional[str]]:
     """Extract model state dict, model_config, data_config, and family from checkpoint."""
-    ckpt = torch.load(weights_path, map_location=device)
+    ckpt = load_checkpoint_file(weights_path, map_location=device, weights_only=False)
     model_cfg = ckpt.get("model_config") if isinstance(ckpt, dict) else None
     data_cfg = ckpt.get("data_config") if isinstance(ckpt, dict) else None
     family_hint = ckpt.get("family") if isinstance(ckpt, dict) else None
@@ -267,15 +268,7 @@ def main() -> None:
     # 5. Inference
     with torch.no_grad():
         output = model(inp, training_override=False)
-        det_output = (
-            output if hasattr(output, "detections") else output.get("detections", [None])[0]
-        )
-        if hasattr(det_output, "detections"):
-            detections = det_output.detections[0]
-        elif isinstance(det_output, list):
-            detections = det_output[0]
-        else:
-            detections = det_output
+        detections = output.detections[0]
 
     boxes = (
         detections["boxes"].detach().cpu()

@@ -1,82 +1,50 @@
-"""
-Registry weight conversion functions and model weight presets.
-"""
+"""Dataclass-based weight converter and preset registry."""
 
-from typing import Any, Callable, Dict, List, Union
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List
 
 import torch
 
 from weights.base import ModelWeightPreset
 
-# Converter function type: takes (raw_state_dict, preset) -> clean_models_state_dict
 ConverterFn = Callable[[Dict[str, Any], ModelWeightPreset], Dict[str, torch.Tensor]]
 
-WEIGHT_CONVERTERS: Dict[str, ConverterFn] = {}
-WEIGHT_PRESETS: Dict[str, ModelWeightPreset] = {}
 
+@dataclass
+class WeightRegistry:
+    """Explicit, alterable registry of weight converters and model presets."""
 
-def register_converter(family_or_fn: Union[str, ConverterFn]) -> Callable:
-    """
-    Decorator to register a weight converter for a specific model family.
+    converters: Dict[str, ConverterFn] = field(default_factory=dict)
+    presets: Dict[str, ModelWeightPreset] = field(default_factory=dict)
 
-    Usage:
-        @register_converter("rtmdet")
-        def convert_rtmdet(raw_sd: Dict[str, Any], preset: ModelWeightPreset) -> Dict[str, torch.Tensor]:
-            ...
-    """
-    if callable(family_or_fn):
-        # Used without parens: family derived from function name (e.g. convert_rtmdet -> rtmdet)
-        fn = family_or_fn
-        family = fn.__name__.replace("convert_", "")
-        WEIGHT_CONVERTERS[family.lower()] = fn
-        return fn
+    def register_converter(self, family: str, fn: ConverterFn) -> None:
+        """Register or override a converter for a model family."""
+        self.converters[family.lower()] = fn
 
-    family = str(family_or_fn).lower()
+    def register_preset(self, preset: ModelWeightPreset) -> None:
+        """Register or override a model weight preset."""
+        self.presets[preset.name.lower()] = preset
 
-    def decorator(fn: ConverterFn) -> ConverterFn:
-        WEIGHT_CONVERTERS[family] = fn
-        return fn
+    def get_converter(self, family: str) -> ConverterFn:
+        """Retrieve converter function for a model family."""
+        key = family.lower()
+        if key not in self.converters:
+            raise KeyError(
+                f"Weight converter for family '{family}' is not registered. "
+                f"Available converters: {list(self.converters.keys())}"
+            )
+        return self.converters[key]
 
-    return decorator
+    def get_preset(self, name: str) -> ModelWeightPreset:
+        """Retrieve ModelWeightPreset by name."""
+        key = name.lower()
+        if key not in self.presets:
+            raise KeyError(
+                f"Model preset '{name}' is not registered. "
+                f"Available presets: {list(self.presets.keys())}"
+            )
+        return self.presets[key]
 
-
-def register_preset(preset: ModelWeightPreset) -> None:
-    """
-    Register a ModelWeightPreset instance.
-    Raises ValueError on duplicate preset names.
-    """
-    name = preset.name.lower()
-    WEIGHT_PRESETS[name] = preset
-
-
-def get_converter(family: str) -> ConverterFn:
-    """
-    Retrieve converter function for a model family.
-    Raises KeyError if family is not registered.
-    """
-    family = family.lower()
-    if family not in WEIGHT_CONVERTERS:
-        raise KeyError(
-            f"Weight converter for family '{family}' is not registered. "
-            f"Available converters: {list(WEIGHT_CONVERTERS.keys())}"
-        )
-    return WEIGHT_CONVERTERS[family]
-
-
-def get_preset(name: str) -> ModelWeightPreset:
-    """
-    Retrieve ModelWeightPreset by name.
-    Raises KeyError if preset is not registered.
-    """
-    name = name.lower()
-    if name not in WEIGHT_PRESETS:
-        raise KeyError(
-            f"Model preset '{name}' is not registered. "
-            f"Available presets: {list(WEIGHT_PRESETS.keys())}"
-        )
-    return WEIGHT_PRESETS[name]
-
-
-def list_presets() -> List[ModelWeightPreset]:
-    """Return all registered ModelWeightPreset instances sorted by name."""
-    return sorted(WEIGHT_PRESETS.values(), key=lambda p: p.name)
+    def list_presets(self) -> List[ModelWeightPreset]:
+        """Return all registered presets sorted by name."""
+        return sorted(self.presets.values(), key=lambda p: p.name)

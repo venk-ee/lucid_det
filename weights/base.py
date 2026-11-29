@@ -8,10 +8,10 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 
-@dataclass(frozen=True)
+@dataclass
 class ModelWeightPreset:
     """
-    Immutable specification of a model weight preset.
+    Alterable specification of a model weight preset.
 
     Attributes:
         name: Unique preset identifier (e.g. 'rtmdet_s', 'yolox_s').

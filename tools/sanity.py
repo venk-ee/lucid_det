@@ -64,9 +64,7 @@ def run_rtmdet_sanity(
     model.eval()
     with torch.no_grad():
         infer_out = model(dummy_imgs, training_override=False)
-    detections = (
-        infer_out.detections if hasattr(infer_out, "detections") else infer_out["detections"]
-    )
+    detections = infer_out.detections
     assert len(detections) == batch_size
     print(f"  Inference NMS decoding OK (Batch={len(detections)})")
     print(f"  [PASS] RTMDet ({arch}) PASSED")
@@ -118,9 +116,7 @@ def run_yolox_sanity(
     model.eval()
     with torch.no_grad():
         infer_out = model(dummy_imgs, training_override=False)
-    detections = (
-        infer_out.detections if hasattr(infer_out, "detections") else infer_out["detections"]
-    )
+    detections = infer_out.detections
     assert len(detections) == batch_size
     print(f"  Inference NMS decoding OK (Batch={len(detections)})")
     print(f"  [PASS] YOLOX ({arch}) PASSED")
@@ -174,9 +170,7 @@ def run_yolov1_sanity(
     model.eval()
     with torch.no_grad():
         infer_out = model(dummy_imgs, training_override=False)
-    detections = (
-        infer_out.detections if hasattr(infer_out, "detections") else infer_out["detections"]
-    )
+    detections = infer_out.detections
     assert len(detections) == batch_size
     print(f"  Inference NMS decoding OK (Batch={len(detections)})")
     print("  [PASS] YOLOv1 PASSED")
@@ -223,9 +217,7 @@ def run_nanodet_plus_sanity(
     model.eval()
     with torch.no_grad():
         infer_out = model(dummy_imgs, training_override=False)
-    detections = (
-        infer_out.detections if hasattr(infer_out, "detections") else infer_out["detections"]
-    )
+    detections = infer_out.detections
     assert len(detections) == batch_size
     print(f"  Inference NMS decoding OK (Batch={len(detections)})")
     print(f"  [PASS] NanoDetPlus ({arch}) PASSED")
