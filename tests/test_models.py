@@ -189,6 +189,26 @@ def test_checkpoint_and_from_pretrained_methods(tmp_path) -> None:
         RTMDet.from_pretrained(tmp_path / "non_existent.pth")
 
 
+def test_safetensors_checkpoint_loading(tmp_path) -> None:
+    import json
+
+    safetensors_torch = pytest.importorskip("safetensors.torch")
+    model = RTMDet(arch="tiny", num_classes=5)
+    st_path = tmp_path / "model.safetensors"
+    sd = {k: v.detach().clone().contiguous() for k, v in model.state_dict().items()}
+    safetensors_torch.save_file(
+        sd,
+        st_path,
+        metadata={"meta": json.dumps({"arch": "tiny", "num_classes": 5})},
+    )
+
+    loaded = RTMDet.from_pretrained(st_path)
+    assert isinstance(loaded, RTMDet)
+    assert loaded.num_classes == 5
+    meta = loaded.load_checkpoint(st_path)
+    assert meta["arch"] == "tiny"
+
+
 def test_multiclass_nms_from_logits() -> None:
     from core.nms import multiclass_nms, multiclass_nms_batch
 

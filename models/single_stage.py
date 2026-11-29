@@ -4,15 +4,15 @@ Composes swappable Backbone -> Neck -> Head with support for both training outpu
 and inference multi-class NMS decoding.
 """
 
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Type, TypeVar, Union
+from typing import Any, Dict, Optional, Sequence, Tuple, Type, TypeVar, Union
 
 import torch
 import torch.nn as nn
 
 from core.nms import multiclass_nms_batch
 from core.outputs import DetectionOutput
+from weights.io import load_checkpoint_file
 
 T = TypeVar("T", bound="SingleStageDetector")
 
@@ -32,6 +32,8 @@ class SingleStageDetector(nn.Module):
         nms_thresh: IoU threshold for inference Non-Maximum Suppression.
         max_num: Maximum number of detections retained per image during inference.
     """
+
+    META_KWARGS: Tuple[str, ...] = ("arch", "num_classes")
 
     def __init__(
         self,
@@ -78,7 +80,7 @@ class SingleStageDetector(nn.Module):
         if not path.is_file():
             raise FileNotFoundError(f"Checkpoint file not found: {checkpoint_path}")
 
-        state = torch.load(path, map_location=map_location, weights_only=weights_only)
+        state = load_checkpoint_file(path, map_location=map_location, weights_only=weights_only)
         if isinstance(state, dict) and "model" in state:
             state_dict = state["model"]
             meta = state.get("meta", {})
@@ -107,6 +109,7 @@ class SingleStageDetector(nn.Module):
         path = Path(checkpoint_or_preset)
         if not path.is_file():
             possible_paths = [
+                Path("checkpoints") / f"{checkpoint_or_preset}.safetensors",
                 Path("checkpoints") / f"{checkpoint_or_preset}.pth",
                 Path("checkpoints") / str(checkpoint_or_preset),
             ]
@@ -121,18 +124,18 @@ class SingleStageDetector(nn.Module):
                 f"Please provide an existing checkpoint path."
             )
 
-        state = torch.load(path, map_location=map_location, weights_only=weights_only)
+        state = load_checkpoint_file(path, map_location=map_location, weights_only=weights_only)
         meta = state.get("meta", {}) if isinstance(state, dict) else {}
-
         model_kwargs = dict(kwargs)
-        if "arch" not in model_kwargs and "arch" in meta:
-            model_kwargs["arch"] = meta["arch"]
-        if "num_classes" not in model_kwargs and "num_classes" in meta:
-            model_kwargs["num_classes"] = meta["num_classes"]
-        if "split_size" not in model_kwargs and "split_size" in meta:
-            model_kwargs["split_size"] = meta["split_size"]
-        if "num_boxes" not in model_kwargs and "num_boxes" in meta:
-            model_kwargs["num_boxes"] = meta["num_boxes"]
+        for key in cls.META_KWARGS:
+            val = meta.get(key)
+            if val in (None, ""):
+                continue
+            if key in model_kwargs and model_kwargs[key] != val:
+                raise ValueError(
+                    f"Checkpoint '{key}'={val!r} conflicts with argument '{key}'={model_kwargs[key]!r}."
+                )
+            model_kwargs[key] = val
 
         model = cls(**model_kwargs)
         state_dict = state["model"] if isinstance(state, dict) and "model" in state else state
@@ -146,7 +149,7 @@ class SingleStageDetector(nn.Module):
             feats = self.neck(feats)
         return feats
 
-    def postprocess(self, outputs: Any, x: torch.Tensor) -> Any:
+    def postprocess(self, outputs: DetectionOutput, x: torch.Tensor) -> DetectionOutput:
         """
         Post-process raw head outputs with NMS to produce detections.
 
@@ -155,54 +158,16 @@ class SingleStageDetector(nn.Module):
             x: Input batch tensor (used for potential image-size metadata).
 
         Returns:
-            Outputs augmented with a 'detections' field, or the original outputs
-            if pred_cls/pred_boxes are not available.
+            DetectionOutput with `detections` populated.
         """
-        pred_cls = None
-        pred_boxes = None
-
-        if isinstance(outputs, Mapping):
-            pred_cls = outputs.get("pred_cls")
-            pred_boxes = outputs.get("pred_boxes")
-        elif hasattr(outputs, "pred_cls") and hasattr(outputs, "pred_boxes"):
-            pred_cls = getattr(outputs, "pred_cls")
-            pred_boxes = getattr(outputs, "pred_boxes")
-
-        if pred_cls is not None and pred_boxes is not None:
-            detections = multiclass_nms_batch(
-                pred_boxes=pred_boxes,
-                pred_cls=pred_cls,
-                score_thresh=self.score_thresh,
-                nms_thresh=self.nms_thresh,
-                max_num=self.max_num,
-                from_logits=True,
-            )
-
-            if isinstance(outputs, DetectionOutput):
-                outputs.detections = detections
-                return outputs
-
-            if isinstance(outputs, Mapping):
-                result = dict(outputs)
-                result["detections"] = detections
-                return result
-
-            if hasattr(outputs, "__setitem__"):
-                try:
-                    outputs["detections"] = detections
-                    return outputs
-                except (TypeError, KeyError):
-                    pass
-
-            if hasattr(outputs, "detections"):
-                try:
-                    outputs.detections = detections
-                    return outputs
-                except (AttributeError, TypeError):
-                    pass
-
-            return {"detections": detections, "outputs": outputs}
-
+        outputs.detections = multiclass_nms_batch(
+            pred_boxes=outputs.pred_boxes,
+            pred_cls=outputs.pred_cls,
+            score_thresh=self.score_thresh,
+            nms_thresh=self.nms_thresh,
+            max_num=self.max_num,
+            from_logits=True,
+        )
         return outputs
 
     def forward_export(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -223,17 +188,7 @@ class SingleStageDetector(nn.Module):
             raise RuntimeError("forward_export requires a head module.")
 
         outputs = self.head(feats)
-
-        if isinstance(outputs, Mapping):
-            pred_boxes = outputs["pred_boxes"]
-            pred_cls = outputs["pred_cls"]
-        elif hasattr(outputs, "pred_cls") and hasattr(outputs, "pred_boxes"):
-            pred_boxes = getattr(outputs, "pred_boxes")
-            pred_cls = getattr(outputs, "pred_cls")
-        else:
-            raise RuntimeError("forward_export requires head outputs with pred_cls and pred_boxes.")
-
-        return pred_boxes, pred_cls.sigmoid()
+        return outputs.pred_boxes, outputs.pred_cls.sigmoid()
 
     def forward(
         self,

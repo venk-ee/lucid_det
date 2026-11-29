@@ -5,12 +5,40 @@ data_preprocessor removal, and bbox_head/depthwise/pointwise key remapping.
 """
 
 import pickle
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 import torch
 
 from weights.base import ModelWeightPreset
-from weights.registry import register_converter, register_preset
+from weights.io import extract_state_dict
+
+_RTM_PREFIX_MAP: Tuple[Tuple[str, str], ...] = (
+    ("bbox_head.head_module.", "head."),
+    ("bbox_head.", "head."),
+    ("neck.reduce_layers.2.", "neck.reduce_layers.0."),
+    ("neck.top_down_layers.0.0.", "neck.top_down_blocks.0."),
+    ("neck.top_down_layers.0.1.", "neck.reduce_layers.1."),
+    ("neck.top_down_layers.1.", "neck.top_down_blocks.1."),
+    ("neck.downsample_layers.", "neck.downsamples."),
+    ("neck.bottom_up_layers.", "neck.bottom_up_blocks."),
+    ("neck.out_layers.", "neck.out_convs."),
+)
+
+_RTM_TOKEN_MAP: Dict[str, str] = {
+    "depthwise_conv": "dw",
+    "pointwise_conv": "pw",
+}
+
+
+def translate_rtmdet_key(key: str) -> str:
+    """Remap OpenMMLab MMDetection / MMYOLO RTMDet key to LucidDet naming."""
+    for src, dst in _RTM_PREFIX_MAP:
+        if key.startswith(src):
+            key = dst + key[len(src) :]
+            break
+
+    parts = key.split(".")
+    return ".".join(_RTM_TOKEN_MAP.get(token, token) for token in parts)
 
 
 def safe_unpickle_load(f: Any) -> Any:
@@ -25,7 +53,6 @@ def safe_unpickle_load(f: Any) -> Any:
     return SafeUnpickler(f).load()
 
 
-@register_converter("rtmdet")
 def convert_rtmdet(raw_sd: Any, preset: ModelWeightPreset) -> Dict[str, torch.Tensor]:
     """
     Convert OpenMMLab RTMDet checkpoint to clean LucidDet state_dict.
@@ -37,20 +64,7 @@ def convert_rtmdet(raw_sd: Any, preset: ModelWeightPreset) -> Dict[str, torch.Te
     Returns:
         clean_sd: Clean state dict matching build_rtmdet(arch=preset.arch, num_classes=preset.num_classes).
     """
-    # 1. Extract state dict from container dictionary if wrapped
-    if isinstance(raw_sd, dict):
-        if "state_dict" in raw_sd:
-            sd = raw_sd["state_dict"]
-        elif "model" in raw_sd:
-            sd = raw_sd["model"]
-        elif "ema" in raw_sd:
-            ema_data = raw_sd["ema"]
-            sd = ema_data.get("ema", ema_data) if isinstance(ema_data, dict) else ema_data
-        else:
-            sd = raw_sd
-    else:
-        sd = raw_sd
-
+    sd = extract_state_dict(raw_sd)
     clean_sd: Dict[str, torch.Tensor] = {}
 
     for k, v in sd.items():
@@ -65,65 +79,41 @@ def convert_rtmdet(raw_sd: Any, preset: ModelWeightPreset) -> Dict[str, torch.Te
         if k.startswith("data_preprocessor."):
             continue
 
-        # Remap OpenMMLab MMDetection / MMYOLO layer names
-        new_k = k
-        new_k = new_k.replace("bbox_head.", "head.")
-        new_k = new_k.replace(".depthwise_conv.", ".dw.")
-        new_k = new_k.replace(".pointwise_conv.", ".pw.")
-
-        clean_sd[new_k] = v
+        clean_sd[translate_rtmdet_key(k)] = v
 
     return clean_sd
 
 
-# Register Official Presets
-register_preset(
+PRESETS: Tuple[ModelWeightPreset, ...] = (
     ModelWeightPreset(
         name="rtmdet_s",
         family="rtmdet",
         arch="s",
         builder_fn="build_rtmdet",
         num_classes=80,
-        url="https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_s_syncbn_fast_8xb32-300e_coco/rtmdet_s_syncbn_fast_8xb32-300e_coco_20221230_182329-888a1e51.pth",
+        url="https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_s_syncbn_fast_8xb32-300e_coco/rtmdet_s_syncbn_fast_8xb32-300e_coco_20221230_182329-0a8c901a.pth",
         cache_hints=(),
         color_space="RGB",
         mean=(123.675, 116.28, 103.53),
         std=(58.395, 57.12, 57.375),
         input_size=(640, 640),
         description="RTMDet-s pretrained on COCO (80 classes, 40.3 mAP)",
-    )
-)
-
-register_preset(
+    ),
     ModelWeightPreset(
         name="rtmdet_tiny",
         family="rtmdet",
         arch="tiny",
         builder_fn="build_rtmdet",
         num_classes=80,
-        url="https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_tiny_syncbn_fast_8xb32-300e_coco/rtmdet_tiny_syncbn_fast_8xb32-300e_coco_20230102_140117-db32cd39.pth",
+        url="https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_tiny_syncbn_fast_8xb32-300e_coco/rtmdet_tiny_syncbn_fast_8xb32-300e_coco_20230102_140117-dbb1dc83.pth",
         cache_hints=(),
         color_space="RGB",
         mean=(123.675, 116.28, 103.53),
         std=(58.395, 57.12, 57.375),
         input_size=(640, 640),
         description="RTMDet-tiny pretrained on COCO (80 classes, 33.2 mAP)",
-    )
-)
-
-for _arch, _url, _desc in (
-    (
-        "m",
-        "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_m_syncbn_fast_8xb32-300e_coco/rtmdet_m_syncbn_fast_8xb32-300e_coco_20230102_135952-40af4fe8.pth",
-        "RTMDet-m pretrained on COCO (80 classes)",
     ),
-    (
-        "l",
-        "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_l_syncbn_fast_8xb32-300e_coco/rtmdet_l_syncbn_fast_8xb32-300e_coco_20230102_135928-ee3abdc4.pth",
-        "RTMDet-l pretrained on COCO (80 classes)",
-    ),
-):
-    register_preset(
+    *(
         ModelWeightPreset(
             name=f"rtmdet_{_arch}",
             family="rtmdet",
@@ -138,4 +128,17 @@ for _arch, _url, _desc in (
             input_size=(640, 640),
             description=_desc,
         )
-    )
+        for _arch, _url, _desc in (
+            (
+                "m",
+                "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_m_syncbn_fast_8xb32-300e_coco/rtmdet_m_syncbn_fast_8xb32-300e_coco_20230102_135952-40af4fe8.pth",
+                "RTMDet-m pretrained on COCO (80 classes)",
+            ),
+            (
+                "l",
+                "https://download.openmmlab.com/mmyolo/v0/rtmdet/rtmdet_l_syncbn_fast_8xb32-300e_coco/rtmdet_l_syncbn_fast_8xb32-300e_coco_20230102_135928-ee3abdc4.pth",
+                "RTMDet-l pretrained on COCO (80 classes)",
+            ),
+        )
+    ),
+)

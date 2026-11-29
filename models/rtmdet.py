@@ -21,6 +21,8 @@ class RTMDet(SingleStageDetector):
     Supports direct dependency injection of backbone, neck, and head modules.
     """
 
+    _NUM_CSP_BLOCKS = {"tiny": 1, "tiny-dw": 1, "s": 1, "m": 2, "l": 3}
+
     def __init__(
         self,
         arch: str = "tiny",
@@ -42,14 +44,14 @@ class RTMDet(SingleStageDetector):
         in_channels = list(getattr(backbone, "out_channels", [96, 192, 384]))
         strides = tuple(getattr(backbone, "strides", (8, 16, 32)))
         neck_channels = in_channels[0]
-        use_depthwise = arch in ("tiny", "tiny-dw")
+        use_depthwise = arch == "tiny-dw"
         exp_on_reg = arch not in ("tiny", "tiny-dw")
 
         if neck is None:
             neck = CSPNeXtPAFPN(
                 in_channels=in_channels,
                 out_channels=neck_channels,
-                num_csp_blocks=1,
+                num_csp_blocks=self._NUM_CSP_BLOCKS[arch],
                 use_depthwise=use_depthwise,
             )
 
