@@ -20,7 +20,9 @@ from training_scripts.rtmdet.config import TrainConfig
 from training_scripts.rtmdet.train import build_model, build_rtmdet_transform
 
 
-def run_eval(cfg: TrainConfig, weights_path: Optional[str] = None) -> Dict[str, Any]:
+def run_eval(
+    cfg: TrainConfig, weights_path: Optional[str] = None, bgr: bool = True
+) -> Dict[str, Any]:
     """Execute RTMDet evaluation lifecycle via generic_eval."""
     set_seed(cfg.seed)
     device = torch.device(cfg.optim.device)
@@ -37,7 +39,7 @@ def run_eval(cfg: TrainConfig, weights_path: Optional[str] = None) -> Dict[str, 
         model=model,
         weights_path=weights_path,
         family_tag="rtmdet",
-        val_transform=build_rtmdet_transform(cfg.data.img_size, is_train=False),
+        val_transform=build_rtmdet_transform(cfg.data.img_size, is_train=False, bgr=bgr),
     )
 
 
@@ -51,6 +53,11 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         default=None,
         help="Override model architecture scale (tiny, tiny-dw, s, m, l)",
     )
+    parser.add_argument(
+        "--rgb",
+        action="store_true",
+        help="Use RGB input order instead of BGR (default: BGR for pretrained weights)",
+    )
     return parser.parse_args(argv)
 
 
@@ -60,4 +67,4 @@ if __name__ == "__main__":
     apply_common_eval_args(cfg, args)
     if args.arch is not None:
         cfg.model.arch = args.arch
-    run_eval(cfg, weights_path=args.weights)
+    run_eval(cfg, weights_path=args.weights, bgr=not args.rgb)
