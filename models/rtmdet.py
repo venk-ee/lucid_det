@@ -46,8 +46,8 @@ class RTMDet(SingleStageDetector):
         in_channels = list(getattr(backbone, "out_channels", [96, 192, 384]))
         strides = tuple(getattr(backbone, "strides", (8, 16, 32)))
         neck_channels = in_channels[0]
-        use_depthwise = arch in ("tiny", "tiny-dw")
-        exp_on_reg = arch not in ("tiny", "tiny-dw")
+        use_depthwise = arch == "tiny-dw"
+        exp_on_reg = False
 
         if neck is None:
             neck = CSPNeXtPAFPN(

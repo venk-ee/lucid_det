@@ -156,8 +156,8 @@ class SepBNHead(nn.Module):
             torch.arange(w, device=device),
             indexing="ij",
         )
-        cx = (xs.reshape(-1) + 0.5) * stride
-        cy = (ys.reshape(-1) + 0.5) * stride
+        cx = xs.reshape(-1) * stride
+        cy = ys.reshape(-1) * stride
         centers = torch.stack([cx, cy], dim=-1).to(dtype)
         strides = torch.full((h * w, 1), stride, device=device, dtype=dtype)
         return centers, strides
