@@ -40,6 +40,8 @@ def run_eval(cfg: TrainConfig, weights_path: Optional[str] = None) -> Dict[str, 
         family_tag="rtmdet",
         val_transform=build_det_transform(
             img_size=cfg.data.img_size,
+            mean=(0.406, 0.456, 0.485),
+            std=(0.225, 0.224, 0.229),
             bgr=True,
             is_train=False,
         ),
