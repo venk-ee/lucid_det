@@ -50,7 +50,9 @@ uv sync
 import torch
 from models import build_detector
 
-model = build_detector("rtmdet", arch="s", num_classes=80, checkpoint="checkpoints/rtmdet_s.safetensors").eval()
+model = build_detector(
+    "rtmdet", arch="s", num_classes=80, checkpoint="checkpoints/rtmdet_s.safetensors"
+).eval()
 out = model(torch.randn(1, 3, 640, 640))
 ```
 
