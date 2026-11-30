@@ -12,12 +12,16 @@ from losses.det_loss import (
     resolve_box_loss,
     resolve_cls_loss,
 )
+from losses.dfl import DistributionFocalLoss
 from losses.iou_loss import CIoULoss, GIoULoss, IoULoss
+from losses.nanodet_plus_loss import NanoDetPlusLoss
 from losses.qfl import QualityFocalLoss
 from losses.yolov1_loss import YOLOv1Loss, encode_yolov1_targets
 
 __all__ = [
     "QualityFocalLoss",
+    "DistributionFocalLoss",
+    "NanoDetPlusLoss",
     "BCEWithLogitsLoss",
     "GIoULoss",
     "CIoULoss",

@@ -8,6 +8,7 @@ from typing import Any, Dict, Type
 import torch.nn as nn
 
 from necks.cspnext_pafpn import CSPNeXtPAFPN
+from necks.ghost_pan import GhostPAN
 from necks.identity import IdentityNeck
 from necks.pafpn import YOLOXPAFPN
 
@@ -15,6 +16,7 @@ NECK_MAP: Dict[str, Type[nn.Module]] = {
     "cspnext_pafpn": CSPNeXtPAFPN,
     "pafpn": YOLOXPAFPN,
     "yolox_pafpn": YOLOXPAFPN,
+    "ghost_pan": GhostPAN,
     "identity": IdentityNeck,
     "identity_neck": IdentityNeck,
 }
@@ -40,6 +42,7 @@ def build_neck(name: str = "pafpn", **kwargs: Any) -> nn.Module:
 __all__ = [
     "CSPNeXtPAFPN",
     "YOLOXPAFPN",
+    "GhostPAN",
     "IdentityNeck",
     "NECK_MAP",
     "build_neck",

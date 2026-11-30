@@ -34,6 +34,7 @@ from weights import (
     get_preset,
     list_presets,
 )
+from weights.io import save_checkpoint_file
 
 
 def safe_load_checkpoint(path: str, device: torch.device = torch.device("cpu")) -> Any:
@@ -49,6 +50,8 @@ def safe_load_checkpoint(path: str, device: torch.device = torch.device("cpu")) 
             return super().find_class(module, name)
 
     class SafePickleModule:
+        Unpickler = SafeUnpickler
+
         @staticmethod
         def load(f: Any, **kwargs: Any) -> Any:
             return SafeUnpickler(f).load()
@@ -108,10 +111,12 @@ def convert_and_verify_preset(
     output_dir: str,
     custom_path: Optional[str] = None,
     device_str: str = "cpu",
+    save_format: str = "pth",
 ) -> ConversionReport:
     """Execute complete conversion, strict load verification, and atomic saving for a preset."""
     t0 = time.time()
-    out_path = os.path.join(output_dir, f"{preset.name}.pth")
+    primary_ext = "safetensors" if save_format == "safetensors" else "pth"
+    out_path = os.path.join(output_dir, f"{preset.name}.{primary_ext}")
     report = ConversionReport(preset_name=preset.name, output_path=out_path)
 
     try:
@@ -175,17 +180,12 @@ def convert_and_verify_preset(
                 source=source_path,
             )
 
-            os.makedirs(output_dir, exist_ok=True)
-            tmp_path = f"{out_path}.tmp"
-            torch.save(
-                {
-                    "model": clean_sd,
-                    "meta": envelope.to_dict(),
-                },
-                tmp_path,
-            )
-            os.replace(tmp_path, out_path)
-            print(f"  [OK] Saved verified checkpoint to {out_path}")
+            formats = ("pth", "safetensors") if save_format == "both" else (save_format,)
+            meta_dict = envelope.to_dict()
+            for ext in formats:
+                out_path = os.path.join(output_dir, f"{preset.name}.{ext}")
+                save_checkpoint_file(clean_sd, out_path, meta=meta_dict)
+                print(f"  [OK] Saved verified checkpoint to {out_path}")
 
     except Exception as e:
         report.error_message = str(e)
@@ -255,6 +255,13 @@ def parse_args() -> argparse.Namespace:
         default="cuda" if torch.cuda.is_available() else "cpu",
         help="Device for verification forward pass",
     )
+    parser.add_argument(
+        "--format",
+        type=str,
+        choices=["pth", "safetensors", "both"],
+        default="pth",
+        help="Output checkpoint format (pth, safetensors, or both)",
+    )
     return parser.parse_args()
 
 
@@ -281,6 +288,7 @@ def main() -> None:
             output_dir=args.output_dir,
             custom_path=args.weights if len(presets_to_convert) == 1 else None,
             device_str=args.device,
+            save_format=args.format,
         )
         reports.append(report)
 
