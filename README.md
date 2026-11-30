@@ -7,119 +7,56 @@
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-A clean, modular, pure PyTorch object detection library unifying **RTMDet**, **YOLOX**, and **YOLOv1** with **zero OpenMMLab / MMCV runtime dependencies**.
-
-Designed with 1:1 modular architectural parity, flat package hierarchy, typed dataclass configs, and pure PyTorch components.
-
----
+Pure PyTorch object detection library with **RTMDet**, **YOLOX**, **NanoDet-Plus**, and **YOLOv1** and zero OpenMMLab or MMCV runtime dependencies.
 
 ## Supported Architectures
 
 | Family | Backbone | Neck | Head | Assigner | Primary Losses |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **RTMDet** | `CSPNeXt` | `CSPNeXtPAFPN` | `SepBNHead` | `SimOTA` | `QualityFocalLoss` + `GIoULoss` |
-| **YOLOX** | `CSPDarknet` | `PAFPN` | `DecoupledHead` | `SimOTA` | `BCEWithLogits` + `IoULoss` + `L1Loss` |
-| **YOLOv1** | `Darknet19` / `ResNet` | Direct pass | `YOLOv1Head` | Dense grid | Detection MSE Loss |
+| **RTMDet** | `CSPNeXt` | `CSPNeXtPAFPN` | `SepBNHead` | `SimOTA` | `QualityFocalLoss` + `CIoULoss` / `GIoULoss` |
+| **YOLOX** | `CSPDarknet` | `YOLOXPAFPN` | `YOLOXHead` | `SimOTA` | `QualityFocalLoss` / `BCEWithLogitsLoss` + `CIoULoss` / `IoULoss` |
+| **NanoDet-Plus** | `ShuffleNetV2` | `GhostPAN` | `NanoDetPlusHead` | `SimOTA` / AGM | `QualityFocalLoss` + `GIoULoss` + `DistributionFocalLoss` |
+| **YOLOv1** | `Darknet24` | `IdentityNeck` | `YOLOv1Head` | Dense grid | `YOLOv1Loss` (MSE) |
 
----
+## Documentation
 
-## Repository Structure
-
-```
-lucid_det/
-├── backbones/          # CSPNeXt, CSPDarknet, Darknet19
-├── necks/              # CSPNeXtPAFPN, PAFPN
-├── heads/              # SepBNHead, DecoupledHead, YOLOv1Head
-├── models/             # Detectors: RTMDet, YOLOX, YOLOv1, SingleStageDetector
-├── assigners/          # SimOTA dynamic soft-label assigner
-├── losses/             # QFL, GIoU, IoU, YOLOv1 MSE loss
-├── datasets/           # COCODetection, VOCDetection, dataloader builders
-├── transforms/         # Albumentations & PyTorch vision transforms
-├── engine/             # ModelEMA, AMP, Optimizer & LR schedulers
-├── runners/            # Training epoch runner & COCO evaluation
-├── training_scripts/   # Per-family configs and training entrypoints
-│   ├── rtmdet/         # config.py, train.py
-│   ├── yolox/          # config.py, train.py
-│   └── yolov1/         # config.py, train.py
-├── tools/              # CLI utilities (sanity, convert_weights, infer, train_det)
-├── weights/            # Decoupled official checkpoint converters & loaders
-└── train.sh            # Universal execution launcher with CUDA/cuDNN handling
-```
-
----
+| Section | Description | Link |
+| :--- | :--- | :--- |
+| **Docs Hub** | Full documentation index | [docs/README.md](docs/README.md) |
+| **Quickstart** | Install, sanity check, `coco8` smoke train, inference | [docs/quickstart.md](docs/quickstart.md) |
+| **Models** | Family pages, variants, Python & CLI usage | [docs/models/README.md](docs/models/README.md) |
+| **Modes** | Train, Val, and Predict guides | [docs/modes/train.md](docs/modes/train.md) |
+| **Datasets** | COCO JSON format & built-in `coco8` | [docs/datasets/README.md](docs/datasets/README.md) |
+| **Guides** | Weight conversion & custom components | [docs/guides/weights.md](docs/guides/weights.md) |
+| **API Reference** | Module and symbol map | [docs/reference/README.md](docs/reference/README.md) |
 
 ## Quick Start
 
-### 1. Environment Setup
-
-Using [`uv`](https://github.com/astral-sh/uv) (recommended) or standard `pip`:
-
 ```bash
-# Clone and enter repo
-cd lucid_det
-
-# Install dependencies
 uv sync
-```
-
-### 2. Sanity Check
-
-Verify all backbones, necks, heads, and full model forward passes:
-
-```bash
 ./train.sh python tools/sanity.py
-```
 
-### 3. Pretrained Weights
+# Convert official RTMDet-s / YOLOX-s weights (.pth or .safetensors)
+./train.sh python tools/convert_weights.py --preset rtmdet_s --format safetensors
 
-Convert official checkpoints (OpenMMLab RTMDet, Megvii YOLOX) into LucidDet pure PyTorch format:
-
-```bash
-# List all available presets
-./train.sh python tools/convert_weights.py --list
-
-# Download & convert a specific preset (e.g. RTMDet-s or YOLOX-s)
-./train.sh python tools/convert_weights.py --preset rtmdet_s
-./train.sh python tools/convert_weights.py --preset yolox_s
-```
-
-### 4. Inference & Visualization
-
-Run inference on an image and save visualized detections:
-
-```bash
+# Run inference
 ./train.sh python tools/infer.py \
-    --img data/coco/val2017/000000000036.jpg \
-    --weights checkpoints/rtmdet_s.pth \
-    --out outputs/pred_rtmdet.jpg \
-    --thr 0.35
+  --img data/coco8/images/val/000000000036.jpg \
+  --weights checkpoints/rtmdet_s.safetensors \
+  --out outputs/pred_rtmdet.jpg
 ```
 
-### 5. Training
+```python
+import torch
+from models import build_detector
 
-Launch training for any model family via `train.sh` or direct script execution:
-
-```bash
-# Train RTMDet
-./train.sh rtmdet
-
-# Train YOLOX
-./train.sh yolox
-
-# Train YOLOv1
-./train.sh yolov1
+model = build_detector(
+    "rtmdet", arch="s", num_classes=80, checkpoint="checkpoints/rtmdet_s.safetensors"
+).eval()
+with torch.no_grad():
+    out = model(torch.randn(1, 3, 640, 640))
 ```
 
-Or run with custom arguments:
+Pretrained `.safetensors` checkpoints are also available on Hugging Face at [`venk-0/luciddet-weights`](https://huggingface.co/venk-0/luciddet-weights).
 
-```bash
-./train.sh python training_scripts/rtmdet/train.py --batch-size 16 --epochs 100 --device cuda:0
-```
-
----
-
-## Design Principles
-
-- **Pure PyTorch**: Zero reliance on `mmcv`, `mmengine`, or complex C++ compilation extensions.
-- **Flat Modular Hierarchy**: Clear separation of `backbones`, `necks`, `heads`, and `models` for seamless mixing and matching.
-- **Clean Execution**: Environment and CUDA runtime paths are encapsulated in `train.sh` without polluting library code.
+For training (`./train.sh rtmdet --arch s --epochs 100 --batch-size 16`), `coco8` smoke tests, and custom datasets, see [docs/quickstart.md](docs/quickstart.md).
