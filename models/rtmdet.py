@@ -3,6 +3,8 @@ RTMDet detector model class.
 Assembles CSPNeXt backbone, CSPNeXtPAFPN neck, and SepBNHead head.
 """
 
+import warnings
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -44,7 +46,7 @@ class RTMDet(SingleStageDetector):
         in_channels = list(getattr(backbone, "out_channels", [96, 192, 384]))
         strides = tuple(getattr(backbone, "strides", (8, 16, 32)))
         neck_channels = in_channels[0]
-        use_depthwise = arch == "tiny-dw"
+        use_depthwise = arch in ("tiny", "tiny-dw")
         exp_on_reg = arch not in ("tiny", "tiny-dw")
 
         if neck is None:
@@ -82,3 +84,25 @@ class RTMDet(SingleStageDetector):
         )
         self.arch = arch
         self.num_classes = num_classes
+
+    def load_state_dict(
+        self,
+        state_dict: Mapping[str, Any],
+        strict: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """Warn when `strict=False` leaves `m`/`l` multi-block neck weights uninitialized."""
+        result = super().load_state_dict(state_dict, strict=strict, **kwargs)
+        if not strict and self.arch in ("m", "l"):
+            missing_neck_blocks = [
+                k for k in result.missing_keys if k.startswith("neck.") and ".blocks." in k
+            ]
+            if missing_neck_blocks:
+                warnings.warn(
+                    f"RTMDet(arch={self.arch!r}) uses {self._NUM_CSP_BLOCKS[self.arch]} neck CSP blocks; "
+                    f"{len(missing_neck_blocks)} neck block key(s) were missing from the checkpoint and remain "
+                    f"randomly initialized (e.g. {missing_neck_blocks[0]}).",
+                    UserWarning,
+                    stacklevel=2,
+                )
+        return result

@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional, Union
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from backbones.shufflenetv2 import ShuffleNetV2
 from heads.nanodet_plus_head import NanoDetPlusHead
@@ -121,7 +122,7 @@ class NanoDetPlus(SingleStageDetector):
             score_thresh=score_thresh,
             nms_thresh=nms_thresh,
             max_num=max_num,
-            checkpoint=checkpoint,
+            checkpoint=None,
             weights_only=weights_only,
             strides=strides,
             **kwargs,
@@ -143,18 +144,30 @@ class NanoDetPlus(SingleStageDetector):
                 num_extra_level=num_extra,
                 in_strides=backbone_strides,
             )
+            aux_strides = tuple(getattr(self.aux_fpn, "strides", strides))
+            main_out_channels = (
+                getattr(neck, "out_channels", neck_channels) if neck is not None else in_channels
+            )
+            if isinstance(main_out_channels, (list, tuple)):
+                aux_head_in_channels: Any = [int(c) + aux_channels for c in main_out_channels]
+            else:
+                aux_head_in_channels = int(main_out_channels) + aux_channels
+
             self.aux_head: Optional[nn.Module] = NanoDetPlusHead(
                 num_classes=num_classes,
-                in_channels=aux_channels,
+                in_channels=aux_head_in_channels,
                 feat_channels=aux_channels,
                 stacked_convs=2,
-                strides=strides,
+                strides=aux_strides,
                 reg_max=reg_max,
                 kernel_size=5,
             )
         else:
             self.aux_fpn = None
             self.aux_head = None
+
+        if checkpoint is not None:
+            self.load_checkpoint(checkpoint, weights_only=weights_only)
 
     def forward(
         self,
@@ -175,7 +188,28 @@ class NanoDetPlus(SingleStageDetector):
             and self.aux_head is not None
         ):
             aux_feats = self.aux_fpn(raw_feats)
-            outputs.aux_outputs = self.aux_head(aux_feats)
+            if len(neck_feats) != len(aux_feats):
+                raise ValueError(
+                    f"AGM requires matching pyramid levels, got main={len(neck_feats)} and aux={len(aux_feats)}."
+                )
+            dual_feats = [
+                torch.cat(
+                    (
+                        F.interpolate(
+                            f.detach(),
+                            size=aux_f.shape[-2:],
+                            mode="bilinear",
+                            align_corners=False,
+                        )
+                        if f.shape[-2:] != aux_f.shape[-2:]
+                        else f.detach(),
+                        aux_f,
+                    ),
+                    dim=1,
+                )
+                for f, aux_f in zip(neck_feats, aux_feats)
+            ]
+            outputs.aux_outputs = self.aux_head(dual_feats)
 
         if self.export_mode:
             return outputs

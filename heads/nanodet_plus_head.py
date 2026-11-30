@@ -162,13 +162,14 @@ class NanoDetPlusHead(nn.Module):
         pred_dist = torch.cat(dist_preds, dim=1)
 
         anchor_centers, anchor_strides = self._make_grid_priors(
-            feat_shapes, self.strides, device=pred_cls.device, dtype=pred_cls.dtype
+            feat_shapes, self.strides, device=pred_cls.device, dtype=torch.float32
         )
 
-        ltrb = self.distribution_project(pred_dist) * anchor_strides.unsqueeze(0)
-        x1y1 = anchor_centers.unsqueeze(0) - ltrb[..., :2]
-        x2y2 = anchor_centers.unsqueeze(0) + ltrb[..., 2:]
-        pred_boxes = torch.cat((x1y1, x2y2), dim=-1)
+        with torch.amp.autocast(device_type=pred_dist.device.type, enabled=False):
+            ltrb = self.distribution_project(pred_dist.float()) * anchor_strides.unsqueeze(0)
+            x1y1 = anchor_centers.unsqueeze(0) - ltrb[..., :2]
+            x2y2 = anchor_centers.unsqueeze(0) + ltrb[..., 2:]
+            pred_boxes = torch.cat((x1y1, x2y2), dim=-1)
 
         return NanoDetPlusOutput(
             pred_cls=pred_cls,

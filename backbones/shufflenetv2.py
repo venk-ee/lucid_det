@@ -127,11 +127,18 @@ class ShuffleNetV2(nn.Module):
             raise ValueError(
                 f"Unknown ShuffleNetV2 arch '{arch}'. Available: {sorted(self.ARCH_SETTINGS.keys())}"
             )
-        if not set(out_stages).issubset({2, 3, 4}):
-            raise ValueError(f"out_stages must be a subset of (2, 3, 4), got {out_stages}")
+        out_stages_tuple = tuple(out_stages)
+        if (
+            not out_stages_tuple
+            or not set(out_stages_tuple).issubset({2, 3, 4})
+            or tuple(sorted(set(out_stages_tuple))) != out_stages_tuple
+        ):
+            raise ValueError(
+                f"out_stages must be a non-empty strictly increasing subset of (2, 3, 4), got {out_stages}"
+            )
 
         self.arch = arch
-        self.out_stages = tuple(out_stages)
+        self.out_stages = out_stages_tuple
         self.frozen_stages = frozen_stages
 
         stage_repeats = [4, 8, 4]
