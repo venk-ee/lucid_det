@@ -10,12 +10,14 @@ import torch.nn as nn
 from backbones.cspdarknet import CSPDarknet
 from backbones.cspnext import CSPNeXt
 from backbones.darknet24 import Darknet24
+from backbones.shufflenetv2 import ShuffleNetV2
 
 BACKBONE_MAP: Dict[str, Type[nn.Module]] = {
     "cspnext": CSPNeXt,
     "cspdarknet": CSPDarknet,
     "darknet24": Darknet24,
     "darknet": Darknet24,
+    "shufflenetv2": ShuffleNetV2,
 }
 
 
@@ -42,6 +44,7 @@ __all__ = [
     "CSPNeXt",
     "CSPDarknet",
     "Darknet24",
+    "ShuffleNetV2",
     "BACKBONE_MAP",
     "build_backbone",
 ]

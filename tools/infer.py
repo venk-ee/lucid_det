@@ -23,13 +23,14 @@ if str(PROJECT_ROOT) not in sys.path:
 from models import build_detector
 from runners import extract_state_dict
 from transforms import letterbox_image, unletterbox_boxes_xyxy
+from weights.io import load_checkpoint_file
 
 
 def extract_checkpoint_payload(
     weights_path: str, device: torch.device
 ) -> Tuple[Dict[str, Any], Optional[Dict[str, Any]], Optional[Dict[str, Any]], Optional[str]]:
     """Extract model state dict, model_config, data_config, and family from checkpoint."""
-    ckpt = torch.load(weights_path, map_location=device)
+    ckpt = load_checkpoint_file(weights_path, map_location=device, weights_only=False)
     model_cfg = ckpt.get("model_config") if isinstance(ckpt, dict) else None
     data_cfg = ckpt.get("data_config") if isinstance(ckpt, dict) else None
     family_hint = ckpt.get("family") if isinstance(ckpt, dict) else None
@@ -103,13 +104,13 @@ def build_family_model(
         else:
             num_classes = 80
 
-    # Determine arch with precedence: CLI flag -> model_cfg -> default 'tiny'
+    # Determine arch with precedence: CLI flag -> model_cfg -> family default
     arch = args.arch
     if arch is None:
         if model_cfg and "arch" in model_cfg:
             arch = str(model_cfg["arch"])
         else:
-            arch = "tiny"
+            arch = "m" if family == "nanodet_plus" else "tiny"
 
     img_size = resolve_img_size(args.img_size, data_cfg)
 
@@ -117,8 +118,10 @@ def build_family_model(
         "num_classes": num_classes,
         "score_thresh": args.conf,
     }
-    if family in ("rtmdet", "yolox"):
+    if family in ("rtmdet", "yolox", "nanodet_plus"):
         kwargs["arch"] = arch
+        if family == "nanodet_plus" and model_cfg and "use_aux" in model_cfg:
+            kwargs["use_aux"] = bool(model_cfg["use_aux"])
     elif family == "yolov1":
         split_size = (
             args.split_size
@@ -149,14 +152,14 @@ def parse_args() -> argparse.Namespace:
         "--family",
         type=str,
         default=None,
-        choices=["rtmdet", "yolox", "yolov1"],
+        choices=["rtmdet", "yolox", "yolov1", "nanodet_plus"],
         help="Detector model family (default: auto-detected from checkpoint, or 'rtmdet')",
     )
     parser.add_argument(
         "--arch",
         type=str,
         default=None,
-        help="Override architecture scale variant (default: from checkpoint, or 'tiny')",
+        help="Override architecture scale variant (default: from checkpoint, or 'm' for nanodet_plus and 'tiny' for other families)",
     )
     parser.add_argument(
         "--img-size",
@@ -248,15 +251,7 @@ def main() -> None:
     # 5. Inference
     with torch.no_grad():
         output = model(inp, training_override=False)
-        det_output = (
-            output if hasattr(output, "detections") else output.get("detections", [None])[0]
-        )
-        if hasattr(det_output, "detections"):
-            detections = det_output.detections[0]
-        elif isinstance(det_output, list):
-            detections = det_output[0]
-        else:
-            detections = det_output
+        detections = output.detections[0]
 
     boxes = (
         detections["boxes"].detach().cpu()

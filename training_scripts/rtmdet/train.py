@@ -22,9 +22,7 @@ from training_scripts.rtmdet.config import TrainConfig
 from transforms.det_transforms import DetectionTransform, build_det_transform
 
 
-def build_rtmdet_transform(
-    img_size, is_train: bool, bgr: bool = True
-) -> DetectionTransform:
+def build_rtmdet_transform(img_size, is_train: bool, bgr: bool = True) -> DetectionTransform:
     """Build RTMDet ImageNet-normalized transform in BGR (default) or RGB channel order."""
     mean = (0.406, 0.456, 0.485) if bgr else (0.485, 0.456, 0.406)
     std = (0.225, 0.224, 0.229) if bgr else (0.229, 0.224, 0.225)

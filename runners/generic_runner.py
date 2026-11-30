@@ -272,7 +272,10 @@ def generic_train(
     )
     ema = ModelEMA(model, decay=getattr(cfg.optim, "ema_decay", 0.9998))
     use_amp = getattr(cfg.optim, "use_amp", True) and device.type == "cuda"
-    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    if hasattr(torch.amp, "GradScaler"):
+        scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    else:
+        scaler = torch.cuda.amp.GradScaler(enabled=use_amp)
 
     # -- Resume checkpoint --
     start_epoch = 1

@@ -59,3 +59,14 @@ class DetectionOutput:
             for f in fields(self)
             if getattr(self, f.name) is not None
         ]
+
+
+@dataclass
+class NanoDetPlusOutput(DetectionOutput):
+    """
+    Extended DetectionOutput carrying raw DFL distribution logits and optional
+    training-only AGM auxiliary outputs while preserving full DetectionOutput compatibility.
+    """
+
+    pred_dist: Optional[torch.Tensor] = None
+    aux_outputs: Optional[Dict[str, Any]] = None

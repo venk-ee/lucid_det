@@ -3,6 +3,8 @@ RTMDet detector model class.
 Assembles CSPNeXt backbone, CSPNeXtPAFPN neck, and SepBNHead head.
 """
 
+import warnings
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Optional, Union
 
@@ -20,6 +22,8 @@ class RTMDet(SingleStageDetector):
     Composes CSPNeXt Backbone -> CSPNeXtPAFPN Neck -> SepBNHead Head.
     Supports direct dependency injection of backbone, neck, and head modules.
     """
+
+    _NUM_CSP_BLOCKS = {"tiny": 1, "tiny-dw": 1, "s": 1, "m": 2, "l": 3}
 
     def __init__(
         self,
@@ -44,13 +48,12 @@ class RTMDet(SingleStageDetector):
         neck_channels = in_channels[0]
         use_depthwise = arch == "tiny-dw"
         exp_on_reg = False
-        num_csp_blocks = {"tiny": 1, "tiny-dw": 1, "s": 1, "m": 2, "l": 3}.get(arch, 1)
 
         if neck is None:
             neck = CSPNeXtPAFPN(
                 in_channels=in_channels,
                 out_channels=neck_channels,
-                num_csp_blocks=num_csp_blocks,
+                num_csp_blocks=self._NUM_CSP_BLOCKS[arch],
                 use_depthwise=use_depthwise,
             )
 
@@ -81,3 +84,25 @@ class RTMDet(SingleStageDetector):
         )
         self.arch = arch
         self.num_classes = num_classes
+
+    def load_state_dict(
+        self,
+        state_dict: Mapping[str, Any],
+        strict: bool = True,
+        **kwargs: Any,
+    ) -> Any:
+        """Warn when `strict=False` leaves `m`/`l` multi-block neck weights uninitialized."""
+        result = super().load_state_dict(state_dict, strict=strict, **kwargs)
+        if not strict and self.arch in ("m", "l"):
+            missing_neck_blocks = [
+                k for k in result.missing_keys if k.startswith("neck.") and ".blocks." in k
+            ]
+            if missing_neck_blocks:
+                warnings.warn(
+                    f"RTMDet(arch={self.arch!r}) uses {self._NUM_CSP_BLOCKS[self.arch]} neck CSP blocks; "
+                    f"{len(missing_neck_blocks)} neck block key(s) were missing from the checkpoint and remain "
+                    f"randomly initialized (e.g. {missing_neck_blocks[0]}).",
+                    UserWarning,
+                    stacklevel=2,
+                )
+        return result

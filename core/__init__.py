@@ -26,7 +26,7 @@ from core.nms import (
     multiclass_nms,
     multiclass_nms_batch,
 )
-from core.outputs import DetectionOutput
+from core.outputs import DetectionOutput, NanoDetPlusOutput
 
 __all__ = [
     "box_xywh_to_xyxy",
@@ -48,4 +48,5 @@ __all__ = [
     "multiclass_nms",
     "multiclass_nms_batch",
     "DetectionOutput",
+    "NanoDetPlusOutput",
 ]
