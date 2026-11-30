@@ -17,8 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from runners import generic_eval, set_seed
 from training_scripts.common import add_common_eval_args, apply_common_eval_args
 from training_scripts.rtmdet.config import TrainConfig
-from training_scripts.rtmdet.train import build_model
-from transforms.det_transforms import build_det_transform
+from training_scripts.rtmdet.train import build_model, build_rtmdet_transform
 
 
 def run_eval(cfg: TrainConfig, weights_path: Optional[str] = None) -> Dict[str, Any]:
@@ -38,13 +37,7 @@ def run_eval(cfg: TrainConfig, weights_path: Optional[str] = None) -> Dict[str, 
         model=model,
         weights_path=weights_path,
         family_tag="rtmdet",
-        val_transform=build_det_transform(
-            img_size=cfg.data.img_size,
-            mean=(0.406, 0.456, 0.485),
-            std=(0.225, 0.224, 0.229),
-            bgr=True,
-            is_train=False,
-        ),
+        val_transform=build_rtmdet_transform(cfg.data.img_size, is_train=False),
     )
 
 
@@ -56,7 +49,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
         "--arch",
         type=str,
         default=None,
-        help="Override model architecture scale (tiny, s, m, l, x)",
+        help="Override model architecture scale (tiny, tiny-dw, s, m, l)",
     )
     return parser.parse_args(argv)
 
