@@ -4,6 +4,7 @@ Composes swappable Backbone -> Neck -> Head with support for both training outpu
 and inference multi-class NMS decoding.
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence, Tuple, Type, TypeVar, Union
 
@@ -149,11 +150,20 @@ class SingleStageDetector(nn.Module):
         return feats
 
     @staticmethod
-    def _extract_pred_tensors(outputs: Any) -> tuple[torch.Tensor, torch.Tensor]:
-        """Extract (pred_boxes, pred_cls) from either DetectionOutput or a dict."""
-        if isinstance(outputs, dict):
-            return outputs["pred_boxes"], outputs["pred_cls"]
-        return outputs.pred_boxes, outputs.pred_cls
+    def _extract_pred_tensors(outputs: Any) -> Optional[tuple[torch.Tensor, torch.Tensor]]:
+        """Extract (pred_boxes, pred_cls) from a Mapping or attribute-bearing output, if present."""
+        if isinstance(outputs, Mapping):
+            pred_boxes = outputs.get("pred_boxes")
+            pred_cls = outputs.get("pred_cls")
+        elif hasattr(outputs, "pred_boxes") and hasattr(outputs, "pred_cls"):
+            pred_boxes = getattr(outputs, "pred_boxes")
+            pred_cls = getattr(outputs, "pred_cls")
+        else:
+            return None
+
+        if pred_boxes is None or pred_cls is None:
+            return None
+        return pred_boxes, pred_cls
 
     def postprocess(self, outputs: Any, x: torch.Tensor) -> Any:
         """
@@ -164,9 +174,14 @@ class SingleStageDetector(nn.Module):
             x: Input batch tensor (used for potential image-size metadata).
 
         Returns:
-            DetectionOutput (or dict) with `detections` populated.
+            Outputs augmented with a `detections` field/key, or the original
+            outputs unchanged when `pred_boxes`/`pred_cls` are absent.
         """
-        pred_boxes, pred_cls = self._extract_pred_tensors(outputs)
+        extracted = self._extract_pred_tensors(outputs)
+        if extracted is None:
+            return outputs
+
+        pred_boxes, pred_cls = extracted
         detections = multiclass_nms_batch(
             pred_boxes=pred_boxes,
             pred_cls=pred_cls,
@@ -175,11 +190,20 @@ class SingleStageDetector(nn.Module):
             max_num=self.max_num,
             from_logits=True,
         )
-        if isinstance(outputs, dict):
-            outputs["detections"] = detections
-        else:
+        if isinstance(outputs, Mapping):
+            try:
+                outputs["detections"] = detections  # type: ignore[index]
+                return outputs
+            except (TypeError, KeyError):
+                result = dict(outputs)
+                result["detections"] = detections
+                return result
+
+        try:
             outputs.detections = detections
-        return outputs
+            return outputs
+        except (AttributeError, TypeError):
+            return {"detections": detections, "outputs": outputs}
 
     def forward_export(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -199,7 +223,10 @@ class SingleStageDetector(nn.Module):
             raise RuntimeError("forward_export requires a head module.")
 
         outputs = self.head(feats)
-        pred_boxes, pred_cls = self._extract_pred_tensors(outputs)
+        extracted = self._extract_pred_tensors(outputs)
+        if extracted is None:
+            raise RuntimeError("forward_export requires head outputs with pred_cls and pred_boxes.")
+        pred_boxes, pred_cls = extracted
         return pred_boxes, pred_cls.sigmoid()
 
     def forward(
