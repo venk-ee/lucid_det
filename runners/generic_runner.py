@@ -175,6 +175,8 @@ def generic_train(
     val_loader: Optional[DataLoader] = None,
     evaluator: Optional[Any] = None,
     cooldown_loader: Optional[DataLoader] = None,
+    train_transform: Optional[Callable] = None,
+    val_transform: Optional[Callable] = None,
 ) -> None:
     """Coordinate the full training lifecycle for a detection model.
 
@@ -193,6 +195,8 @@ def generic_train(
         val_loader: Optional pre-built DataLoader for validation.
         evaluator: Optional metric evaluator (e.g. COCOEvaluator).
         cooldown_loader: Optional pre-built DataLoader for augmentation cooldown epochs.
+        train_transform: Optional training transform override.
+        val_transform: Optional validation/cooldown transform override.
     """
     # -- Seeding --
     seed = getattr(cfg, "seed", 42)
@@ -208,13 +212,21 @@ def generic_train(
         train_root = _resolve_data_path(cfg.data.data_root, cfg.data.train_img)
         train_ann = _resolve_data_path(cfg.data.data_root, cfg.data.train_ann)
 
-        train_transform = build_det_transform(img_size=cfg.data.img_size, is_train=True)
-        val_transform = build_det_transform(img_size=cfg.data.img_size, is_train=False)
+        resolved_train_transform = (
+            train_transform
+            if train_transform is not None
+            else build_det_transform(img_size=cfg.data.img_size, is_train=True)
+        )
+        resolved_val_transform = (
+            val_transform
+            if val_transform is not None
+            else build_det_transform(img_size=cfg.data.img_size, is_train=False)
+        )
 
         train_dataset = DetDataset(
             root=train_root,
             ann_file=train_ann,
-            transform=train_transform,
+            transform=resolved_train_transform,
             num_classes=cfg.data.num_classes,
         )
         train_loader = DataLoader(
@@ -229,7 +241,7 @@ def generic_train(
 
         if cooldown_epochs > 0 and cooldown_loader is None:
             cooldown_ds = copy.copy(train_dataset)
-            cooldown_ds.transform = val_transform
+            cooldown_ds.transform = resolved_val_transform
             cooldown_loader = DataLoader(
                 cooldown_ds,
                 batch_size=cfg.data.batch_size,
@@ -245,6 +257,7 @@ def generic_train(
         device=device,
         val_loader=val_loader,
         evaluator=evaluator,
+        val_transform=val_transform,
         require_exists=False,
     )
 

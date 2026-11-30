@@ -151,3 +151,48 @@ def test_generic_train_load_from_and_metrics_jsonl(tmp_path: Path) -> None:
     assert entry["epoch"] == 1
     assert "train_loss" in entry
     assert "epoch_time_s" in entry
+
+
+def test_generic_train_accepts_transform_overrides(tmp_path: Path) -> None:
+    """Verify generic_train accepts train_transform/val_transform and launchers toggle BGR/RGB."""
+    from training_scripts.rtmdet.train import build_rtmdet_transform
+    from training_scripts.yolox.eval import parse_args as parse_yolox_eval
+    from training_scripts.yolox.train import build_yolox_transform
+
+    assert build_rtmdet_transform(320, is_train=False, bgr=True).bgr is True
+    assert build_rtmdet_transform(320, is_train=False, bgr=False).bgr is False
+    assert build_yolox_transform(320, is_train=False, bgr=True).bgr is True
+    assert build_yolox_transform(320, is_train=False, bgr=False).bgr is False
+    assert parse_yolox_eval(["--rgb"]).rgb is True
+
+    model = RTMDet(arch="tiny", num_classes=80)
+    work_dir = tmp_path / "train_xform"
+    cfg = BaseTrainConfig(
+        work_dir=str(work_dir),
+        data=DataConfig(
+            data_root="data/coco8",
+            train_img="images/val",
+            train_ann="annotations/instances_val.json",
+            val_img="images/val",
+            val_ann="annotations/instances_val.json",
+            num_classes=80,
+            img_size=(320, 320),
+            batch_size=2,
+            num_workers=0,
+        ),
+        optim=OptimConfig(epochs=1, lr=1e-4, device="cpu", use_amp=False, warmup_epochs=0),
+        eval=EvalConfig(compute_map=False),
+    )
+
+    def loss_fn(outputs, targets):
+        return det_loss(outputs, targets["gt_boxes"], targets["gt_labels"])
+
+    generic_train(
+        cfg,
+        model,
+        loss_fn,
+        family_tag="rtmdet",
+        train_transform=build_rtmdet_transform(320, is_train=True, bgr=True),
+        val_transform=build_rtmdet_transform(320, is_train=False, bgr=True),
+    )
+    assert (work_dir / "metrics.jsonl").exists()
