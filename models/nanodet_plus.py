@@ -9,6 +9,7 @@ from typing import Any, Dict, Optional, Union
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 from backbones.shufflenetv2 import ShuffleNetV2
 from heads.nanodet_plus_head import NanoDetPlusHead
@@ -192,7 +193,21 @@ class NanoDetPlus(SingleStageDetector):
                     f"AGM requires matching pyramid levels, got main={len(neck_feats)} and aux={len(aux_feats)}."
                 )
             dual_feats = [
-                torch.cat((f.detach(), aux_f), dim=1) for f, aux_f in zip(neck_feats, aux_feats)
+                torch.cat(
+                    (
+                        F.interpolate(
+                            f.detach(),
+                            size=aux_f.shape[-2:],
+                            mode="bilinear",
+                            align_corners=False,
+                        )
+                        if f.shape[-2:] != aux_f.shape[-2:]
+                        else f.detach(),
+                        aux_f,
+                    ),
+                    dim=1,
+                )
+                for f, aux_f in zip(neck_feats, aux_feats)
             ]
             outputs.aux_outputs = self.aux_head(dual_feats)
 

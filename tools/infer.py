@@ -178,7 +178,7 @@ def parse_args() -> argparse.Namespace:
         "--arch",
         type=str,
         default=None,
-        help="Override architecture scale variant (default: from checkpoint, or 'tiny')",
+        help="Override architecture scale variant (default: from checkpoint, or 'm' for nanodet_plus and 'tiny' for other families)",
     )
     parser.add_argument(
         "--img-size",

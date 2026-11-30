@@ -11,7 +11,6 @@ import torch
 import torch.nn as nn
 
 from core.nms import multiclass_nms_batch
-from core.outputs import DetectionOutput
 from weights.io import load_checkpoint_file
 
 T = TypeVar("T", bound="SingleStageDetector")
@@ -149,7 +148,14 @@ class SingleStageDetector(nn.Module):
             feats = self.neck(feats)
         return feats
 
-    def postprocess(self, outputs: DetectionOutput, x: torch.Tensor) -> DetectionOutput:
+    @staticmethod
+    def _extract_pred_tensors(outputs: Any) -> tuple[torch.Tensor, torch.Tensor]:
+        """Extract (pred_boxes, pred_cls) from either DetectionOutput or a dict."""
+        if isinstance(outputs, dict):
+            return outputs["pred_boxes"], outputs["pred_cls"]
+        return outputs.pred_boxes, outputs.pred_cls
+
+    def postprocess(self, outputs: Any, x: torch.Tensor) -> Any:
         """
         Post-process raw head outputs with NMS to produce detections.
 
@@ -158,16 +164,21 @@ class SingleStageDetector(nn.Module):
             x: Input batch tensor (used for potential image-size metadata).
 
         Returns:
-            DetectionOutput with `detections` populated.
+            DetectionOutput (or dict) with `detections` populated.
         """
-        outputs.detections = multiclass_nms_batch(
-            pred_boxes=outputs.pred_boxes,
-            pred_cls=outputs.pred_cls,
+        pred_boxes, pred_cls = self._extract_pred_tensors(outputs)
+        detections = multiclass_nms_batch(
+            pred_boxes=pred_boxes,
+            pred_cls=pred_cls,
             score_thresh=self.score_thresh,
             nms_thresh=self.nms_thresh,
             max_num=self.max_num,
             from_logits=True,
         )
+        if isinstance(outputs, dict):
+            outputs["detections"] = detections
+        else:
+            outputs.detections = detections
         return outputs
 
     def forward_export(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -188,7 +199,8 @@ class SingleStageDetector(nn.Module):
             raise RuntimeError("forward_export requires a head module.")
 
         outputs = self.head(feats)
-        return outputs.pred_boxes, outputs.pred_cls.sigmoid()
+        pred_boxes, pred_cls = self._extract_pred_tensors(outputs)
+        return pred_boxes, pred_cls.sigmoid()
 
     def forward(
         self,
