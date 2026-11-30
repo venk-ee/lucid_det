@@ -53,7 +53,8 @@ from models import build_detector
 model = build_detector(
     "rtmdet", arch="s", num_classes=80, checkpoint="checkpoints/rtmdet_s.safetensors"
 ).eval()
-out = model(torch.randn(1, 3, 640, 640))
+with torch.no_grad():
+    out = model(torch.randn(1, 3, 640, 640))
 ```
 
 Pretrained `.safetensors` checkpoints are also available on Hugging Face at [`venk-0/luciddet-weights`](https://huggingface.co/venk-0/luciddet-weights).
