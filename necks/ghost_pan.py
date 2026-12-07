@@ -201,7 +201,7 @@ class GhostPAN(nn.Module):
     Args:
         in_channels: Input channel counts per backbone stage (e.g. [116, 232, 464]).
         out_channels: Unified output channel count across all pyramid levels.
-        num_csp_blocks: Number of GhostBottleneck blocks per fusion node.
+        num_csp_blocks: Number of GhostBottleneck blocks per fusion node (must be >= 1).
         kernel_size: Depthwise kernel size inside GhostBlocks and downsamples.
         expand: Expansion factor inside GhostBottlenecks.
         num_extra_level: Number of extra stride-2 levels appended after PAN (default: 1 -> P6).
@@ -220,6 +220,8 @@ class GhostPAN(nn.Module):
         in_strides: Sequence[int] = (8, 16, 32),
     ) -> None:
         super().__init__()
+        if num_csp_blocks < 1:
+            raise ValueError(f"num_csp_blocks must be >= 1, got {num_csp_blocks}")
         self.in_channels = list(in_channels)
         self.out_channels = out_channels
         self.num_extra_level = num_extra_level
