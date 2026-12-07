@@ -89,8 +89,8 @@ def convert_nanodet_plus(
         raise RuntimeError(f"Missing keys during NanoDet-Plus conversion: {missing[:10]}")
 
     return save_checkpoint_file(
-        dst_path,
         mapped_sd,
+        dst_path,
         meta={
             "family": "nanodet_plus",
             "preset": preset,
