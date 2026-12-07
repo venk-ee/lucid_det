@@ -325,7 +325,18 @@ def run_family_export(
     model = build_detector(family, **model_kwargs).to(device)
     arch = str(getattr(model, "arch", arch_arg or "default"))
     if state_dict is not None:
-        model.load_state_dict(state_dict, strict=True)
+        if family == "nanodet_plus":
+            incompatible = model.load_state_dict(state_dict, strict=False)
+            missing = [
+                k for k in incompatible.missing_keys if not k.startswith(("aux_fpn.", "aux_head."))
+            ]
+            if missing or incompatible.unexpected_keys:
+                raise RuntimeError(
+                    f"State dict mismatch for nanodet_plus: missing={missing[:5]}, "
+                    f"unexpected={incompatible.unexpected_keys[:5]}"
+                )
+        else:
+            model.load_state_dict(state_dict, strict=True)
 
     out_path = Path(args.out) if args.out else Path("outputs") / f"{family}_{arch}.onnx"
     exported_path = export_to_onnx(
