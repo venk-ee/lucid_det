@@ -11,6 +11,8 @@ from weights.base import (
     ConversionReport,
     ModelWeightPreset,
 )
+from weights.nanodet_plus import PRESETS as NANODET_PLUS_PRESETS
+from weights.nanodet_plus import convert_nanodet_plus
 from weights.rtmdet import PRESETS as RTM_PRESETS
 from weights.rtmdet import convert_rtmdet
 from weights.yolov1 import PRESETS as YOLOV1_PRESETS
@@ -21,6 +23,7 @@ from weights.yolox import convert_yolox
 ConverterFn = Callable[[Dict[str, Any], ModelWeightPreset], Dict[str, torch.Tensor]]
 
 WEIGHT_CONVERTERS: Dict[str, ConverterFn] = {
+    "nanodet_plus": convert_nanodet_plus,
     "rtmdet": convert_rtmdet,
     "yolov1": convert_yolov1,
     "yolox": convert_yolox,
