@@ -6,9 +6,8 @@ from pathlib import Path
 from typing import Any
 
 import torch
-from safetensors.torch import save_file as save_safetensors
 
-from weights.io import extract_state_dict
+from weights.io import extract_state_dict, save_checkpoint_file
 
 PRESETS: dict[str, dict[str, Any]] = {
     "nanodet_plus_m_416": {
@@ -89,32 +88,14 @@ def convert_nanodet_plus(
     if strict and missing:
         raise RuntimeError(f"Missing keys during NanoDet-Plus conversion: {missing[:10]}")
 
-    dst = Path(dst_path)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    if dst.suffix == ".safetensors":
-        save_safetensors(
-            {k: v.contiguous() for k, v in mapped_sd.items()},
-            str(dst),
-            metadata={
-                "family": "nanodet_plus",
-                "preset": preset,
-                "variant": cfg["variant"],
-                "num_classes": str(n_cls),
-                "input_size": f"{cfg['input_size'][0]}x{cfg['input_size'][1]}",
-            },
-        )
-    else:
-        torch.save(
-            {
-                "state_dict": mapped_sd,
-                "meta": {
-                    "family": "nanodet_plus",
-                    "preset": preset,
-                    "variant": cfg["variant"],
-                    "num_classes": n_cls,
-                    "input_size": list(cfg["input_size"]),
-                },
-            },
-            dst,
-        )
-    return dst
+    return save_checkpoint_file(
+        dst_path,
+        mapped_sd,
+        meta={
+            "family": "nanodet_plus",
+            "preset": preset,
+            "variant": cfg["variant"],
+            "num_classes": n_cls,
+            "input_size": list(cfg["input_size"]),
+        },
+    )
