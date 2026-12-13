@@ -147,7 +147,13 @@ def multiclass_nms(
             cand_labels[valid],
         )
 
-    keep_idx = batched_nms(cand_boxes, cand_scores, cand_labels, nms_thresh)
+    # batched_nms' class-offset trick needs non-negative coords; a common shift
+    # preserves within-class IoU (original boxes are returned below).
+    nms_boxes = cand_boxes
+    min_coord = cand_boxes.min()
+    if min_coord < 0:
+        nms_boxes = cand_boxes - min_coord
+    keep_idx = batched_nms(nms_boxes, cand_scores, cand_labels, nms_thresh)
 
     if max_num > 0 and keep_idx.numel() > max_num:
         keep_idx = keep_idx[:max_num]

@@ -339,6 +339,18 @@ def test_multiclass_nms_multi_label_flattens_classes() -> None:
     )
     assert empty_boxes.shape == (0, 4) and empty_scores.shape == (0,) and empty_labels.shape == (0,)
 
+    # Negative coords: batched_nms offset trick must not cross-suppress classes,
+    # and returned boxes keep original (negative) coordinates.
+    neg_boxes, _, neg_labels = multiclass_nms(
+        torch.tensor([[-100.0, -100.0, 1.0, 1.0]]),
+        torch.tensor([[0.9, 0.8]]),
+        score_thresh=0.001,
+        from_logits=False,
+        multi_label=True,
+    )
+    assert neg_labels.tolist() == [0, 1]
+    assert torch.equal(neg_boxes[0], torch.tensor([-100.0, -100.0, 1.0, 1.0]))
+
     got_boxes, got_scores, got_labels = multiclass_nms(
         torch.empty((0, 4)), torch.empty((0, 3)), multi_label=True
     )
