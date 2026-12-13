@@ -11,9 +11,9 @@ LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-prove
 
 ![RTMDet-tiny predictions on a COCO8 validation image](docs/assets/rtmdet_tiny_prediction.jpg)
 
-![MMDetection vs LucidDet: same RTMDet-tiny weights and image, different setup](docs/assets/luciddet_compare.gif)
+![LucidDet quickstart: real terminal recording of downloading weights and running inference](docs/assets/luciddet_quickstart.gif)
 
-*MMDetection vs LucidDet — same weights, same image, simpler setup. Exact commands in [Quick Start](#quick-start) below.*
+*Real terminal recording — download the weights, run inference, open the result. Exact commands in [Quick Start](#quick-start) below.*
 
 ## Benchmarks
 
