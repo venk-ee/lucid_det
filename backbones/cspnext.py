@@ -10,6 +10,7 @@ import torch
 import torch.nn as nn
 
 from backbones.common import SPPF, ConvModule, CSPLayer, SPPBottleneck
+from core.constants import RTMDET_BN_EPS
 
 
 class CSPNeXt(nn.Module):
@@ -42,6 +43,7 @@ class CSPNeXt(nn.Module):
         channel_attention: bool = True,
         use_sppf: bool = True,
         frozen_stages: int = -1,
+        bn_eps: float = RTMDET_BN_EPS,
     ) -> None:
         super().__init__()
         if arch is not None:
@@ -67,9 +69,9 @@ class CSPNeXt(nn.Module):
         c0 = int(self.ARCH_P5[0][0] * widen // 2)
         c1 = int(self.ARCH_P5[0][0] * widen)
         self.stem = nn.Sequential(
-            ConvModule(3, c0, 3, stride=2),
-            ConvModule(c0, c0, 3, stride=1),
-            ConvModule(c0, c1, 3, stride=1),
+            ConvModule(3, c0, 3, stride=2, bn_eps=bn_eps),
+            ConvModule(c0, c0, 3, stride=1, bn_eps=bn_eps),
+            ConvModule(c0, c1, 3, stride=1, bn_eps=bn_eps),
         )
 
         stages = []
@@ -77,9 +79,13 @@ class CSPNeXt(nn.Module):
             cin = int(cin0 * widen)
             cout = int(cout0 * widen)
             nblocks = max(round(n0 * deepen), 1)
-            stage: List[nn.Module] = [ConvModule(cin, cout, 3, stride=2)]
+            stage: List[nn.Module] = [ConvModule(cin, cout, 3, stride=2, bn_eps=bn_eps)]
             if use_spp:
-                stage.append(SPPF(cout, cout) if use_sppf else SPPBottleneck(cout, cout))
+                stage.append(
+                    SPPF(cout, cout, bn_eps=bn_eps)
+                    if use_sppf
+                    else SPPBottleneck(cout, cout, bn_eps=bn_eps)
+                )
             stage.append(
                 CSPLayer(
                     cout,
@@ -90,6 +96,7 @@ class CSPNeXt(nn.Module):
                     use_cspnext_block=True,
                     expand_ratio=0.5,
                     channel_attention=channel_attention,
+                    bn_eps=bn_eps,
                 )
             )
             stages.append(nn.Sequential(*stage))

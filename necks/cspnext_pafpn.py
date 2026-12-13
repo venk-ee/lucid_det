@@ -9,6 +9,7 @@ import torch
 from torch import nn
 
 from backbones.common import ConvModule, CSPLayer, DepthwiseSeparableConv
+from core.constants import RTMDET_BN_EPS
 
 
 class CSPNeXtPAFPN(nn.Module):
@@ -21,6 +22,7 @@ class CSPNeXtPAFPN(nn.Module):
         num_csp_blocks: Number of blocks inside each CSPLayer.
         use_depthwise: Whether to use depthwise separable convolutions.
         expand_ratio: Channel expansion ratio inside CSPLayer.
+        bn_eps: BatchNorm epsilon (SyncBN parity for RTMDet).
     """
 
     def __init__(
@@ -30,20 +32,20 @@ class CSPNeXtPAFPN(nn.Module):
         num_csp_blocks: int = 1,
         use_depthwise: bool = False,
         expand_ratio: float = 0.5,
+        bn_eps: float = RTMDET_BN_EPS,
     ) -> None:
         super().__init__()
-        assert len(in_channels) >= 2, "PAFPN requires at least 2 input feature levels."
+        if len(in_channels) < 2:
+            raise ValueError("PAFPN requires at least 2 input feature levels.")
         self.in_channels = list(in_channels)
         self.out_channels = out_channels
 
         def make_conv(
             cin: int, cout: int, k: int = 3, s: int = 1, p: int | None = None
         ) -> nn.Module:
-            if use_depthwise:
-                if k == 1 or s != 1:
-                    return ConvModule(cin, cout, k, s, p)
-                return DepthwiseSeparableConv(cin, cout, k)
-            return ConvModule(cin, cout, k, s, p)
+            if use_depthwise and k != 1 and s == 1:
+                return DepthwiseSeparableConv(cin, cout, k, bn_eps=bn_eps)
+            return ConvModule(cin, cout, k, s, p, bn_eps=bn_eps)
 
         n = len(in_channels)
         self.upsample = nn.Upsample(scale_factor=2, mode="nearest")
@@ -52,7 +54,9 @@ class CSPNeXtPAFPN(nn.Module):
         self.reduce_layers = nn.ModuleList()
         self.top_down_blocks = nn.ModuleList()
         for idx in range(n - 1, 0, -1):
-            self.reduce_layers.append(ConvModule(in_channels[idx], in_channels[idx - 1], 1))
+            self.reduce_layers.append(
+                ConvModule(in_channels[idx], in_channels[idx - 1], 1, bn_eps=bn_eps)
+            )
             self.top_down_blocks.append(
                 CSPLayer(
                     in_channels[idx - 1] * 2,
@@ -63,6 +67,7 @@ class CSPNeXtPAFPN(nn.Module):
                     use_cspnext_block=True,
                     expand_ratio=expand_ratio,
                     channel_attention=False,
+                    bn_eps=bn_eps,
                 )
             )
 
@@ -81,6 +86,7 @@ class CSPNeXtPAFPN(nn.Module):
                     use_cspnext_block=True,
                     expand_ratio=expand_ratio,
                     channel_attention=False,
+                    bn_eps=bn_eps,
                 )
             )
 
@@ -90,9 +96,8 @@ class CSPNeXtPAFPN(nn.Module):
         )
 
     def forward(self, inputs: Sequence[torch.Tensor]) -> tuple[torch.Tensor, ...]:
-        assert len(inputs) == len(self.in_channels), (
-            f"Expected {len(self.in_channels)} inputs, got {len(inputs)}"
-        )
+        if len(inputs) != len(self.in_channels):
+            raise ValueError(f"Expected {len(self.in_channels)} inputs, got {len(inputs)}")
         n = len(inputs)
         inner = [inputs[-1]]
 

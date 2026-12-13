@@ -31,6 +31,8 @@ class SingleStageDetector(nn.Module):
         score_thresh: Confidence threshold for inference filtering.
         nms_thresh: IoU threshold for inference Non-Maximum Suppression.
         max_num: Maximum number of detections retained per image during inference.
+        nms_pre: Top-k candidates kept before NMS in multi-label mode (<= 0 disables).
+        multi_label: Keep flattened (box, class) candidates instead of best-class only.
     """
 
     META_KWARGS: Tuple[str, ...] = ("arch", "num_classes")
@@ -46,9 +48,15 @@ class SingleStageDetector(nn.Module):
         checkpoint: Optional[Union[str, Path]] = None,
         weights_only: bool = True,
         strides: Optional[Sequence[int]] = None,
+        nms_pre: int = -1,
+        multi_label: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__()
+        for key in self.META_KWARGS:
+            kwargs.pop(key, None)
+        if kwargs:
+            raise TypeError(f"Unexpected keyword arguments: {sorted(kwargs)}")
         self.backbone = backbone
         self.neck = neck
         self.head = head
@@ -60,6 +68,8 @@ class SingleStageDetector(nn.Module):
         self.score_thresh = score_thresh
         self.nms_thresh = nms_thresh
         self.max_num = max_num
+        self.nms_pre = nms_pre
+        self.multi_label = multi_label
 
         if checkpoint is not None:
             self.load_checkpoint(checkpoint, weights_only=weights_only)
@@ -150,20 +160,39 @@ class SingleStageDetector(nn.Module):
         return feats
 
     @staticmethod
-    def _extract_pred_tensors(outputs: Any) -> Optional[tuple[torch.Tensor, torch.Tensor]]:
-        """Extract (pred_boxes, pred_cls) from a Mapping or attribute-bearing output, if present."""
+    def _extract_pred_tensors(
+        outputs: Any,
+    ) -> Optional[tuple[torch.Tensor, torch.Tensor, Optional[torch.Tensor]]]:
+        """Extract (pred_boxes, pred_cls, anchor_strides) from a Mapping or attribute-bearing output."""
         if isinstance(outputs, Mapping):
             pred_boxes = outputs.get("pred_boxes")
             pred_cls = outputs.get("pred_cls")
+            anchor_strides = outputs.get("anchor_strides")
         elif hasattr(outputs, "pred_boxes") and hasattr(outputs, "pred_cls"):
             pred_boxes = getattr(outputs, "pred_boxes")
             pred_cls = getattr(outputs, "pred_cls")
+            anchor_strides = getattr(outputs, "anchor_strides", None)
         else:
             return None
 
         if pred_boxes is None or pred_cls is None:
             return None
-        return pred_boxes, pred_cls
+        return pred_boxes, pred_cls, anchor_strides
+
+    @staticmethod
+    def _attach_detections(outputs: Any, detections: Any) -> Any:
+        """Attach detections to a Mapping or attribute-bearing output (copying if unwritable)."""
+        if isinstance(outputs, Mapping):
+            try:
+                outputs["detections"] = detections  # type: ignore[index]
+                return outputs
+            except (TypeError, KeyError):
+                return {**outputs, "detections": detections}
+        try:
+            outputs.detections = detections
+            return outputs
+        except (AttributeError, TypeError):
+            return {"detections": detections, "outputs": outputs}
 
     def postprocess(self, outputs: Any, x: torch.Tensor) -> Any:
         """
@@ -181,7 +210,7 @@ class SingleStageDetector(nn.Module):
         if extracted is None:
             return outputs
 
-        pred_boxes, pred_cls = extracted
+        pred_boxes, pred_cls, anchor_strides = extracted
         detections = multiclass_nms_batch(
             pred_boxes=pred_boxes,
             pred_cls=pred_cls,
@@ -189,21 +218,11 @@ class SingleStageDetector(nn.Module):
             nms_thresh=self.nms_thresh,
             max_num=self.max_num,
             from_logits=True,
+            nms_pre=self.nms_pre,
+            multi_label=self.multi_label,
+            anchor_strides=anchor_strides,
         )
-        if isinstance(outputs, Mapping):
-            try:
-                outputs["detections"] = detections  # type: ignore[index]
-                return outputs
-            except (TypeError, KeyError):
-                result = dict(outputs)
-                result["detections"] = detections
-                return result
-
-        try:
-            outputs.detections = detections
-            return outputs
-        except (AttributeError, TypeError):
-            return {"detections": detections, "outputs": outputs}
+        return self._attach_detections(outputs, detections)
 
     def forward_export(self, x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         """
@@ -226,7 +245,7 @@ class SingleStageDetector(nn.Module):
         extracted = self._extract_pred_tensors(outputs)
         if extracted is None:
             raise RuntimeError("forward_export requires head outputs with pred_cls and pred_boxes.")
-        pred_boxes, pred_cls = extracted
+        pred_boxes, pred_cls, _anchor_strides = extracted
         return pred_boxes, pred_cls.sigmoid()
 
     def forward(

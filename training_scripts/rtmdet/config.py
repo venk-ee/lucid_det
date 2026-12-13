@@ -16,7 +16,7 @@ class ModelConfig:
 
     arch: str = "s"
     num_classes: int = 80
-    score_thresh: float = 0.05
+    score_thresh: float = 0.001
     nms_thresh: float = 0.65
     cls_loss: str = "qfl"
     box_loss: str = "ciou"

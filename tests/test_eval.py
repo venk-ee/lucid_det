@@ -31,13 +31,28 @@ COCO8_VAL_ANN = Path("data/coco8/annotations/instances_val.json")
 def test_eval_cli_parsers() -> None:
     """Verify per-model eval CLI parsers apply common and family-specific flags."""
     rtm_args = parse_rtmdet_eval_args(
-        ["--weights", "w.pth", "--arch", "tiny", "--batch-size", "4", "--img-size", "320"]
+        [
+            "--weights",
+            "w.pth",
+            "--arch",
+            "tiny",
+            "--batch-size",
+            "4",
+            "--img-size",
+            "320",
+            "--score-thresh",
+            "0.5",
+            "--nms-thresh",
+            "0.3",
+        ]
     )
     rtm_cfg = apply_common_eval_args(RTMDetTrainConfig(), rtm_args)
     assert rtm_args.weights == "w.pth"
     assert rtm_args.arch == "tiny"
     assert rtm_cfg.data.val_batch_size == 4
     assert rtm_cfg.data.img_size == (320, 320)
+    assert rtm_cfg.model.score_thresh == 0.5
+    assert rtm_cfg.model.nms_thresh == 0.3
 
     yolox_args = parse_yolox_eval_args(
         ["--arch", "s", "--num-classes", "20", "--score-thresh", "0.1"]
