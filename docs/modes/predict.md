@@ -4,7 +4,7 @@ Run single-image inference from the CLI with [`tools/infer.py`](../../tools/infe
 
 ## CLI Inference (`tools/infer.py`)
 
-`tools/infer.py` reads checkpoint metadata (`model_config`, `data_config`, `family`, or `CheckpointEnvelope` `meta`) when available and supports `rtmdet`, `yolox`, and `yolov1`:
+`tools/infer.py` reads checkpoint metadata (`model_config`, `data_config`, `family`, or `CheckpointEnvelope` `meta`) when available and supports `rtmdet`, `yolox`, `nanodet_plus`, and `yolov1`:
 
 ```bash
 ./train.sh python tools/infer.py \
@@ -20,7 +20,7 @@ Run single-image inference from the CLI with [`tools/infer.py`](../../tools/infe
 | :--- | :--- | :--- |
 | `--img` | required | Path to input image |
 | `--weights` | required | Path to `.pth`, `.pt`, or `.safetensors` checkpoint |
-| `--family` | from checkpoint (or `rtmdet`) | Detector family: `rtmdet`, `yolox`, `yolov1` |
+| `--family` | from checkpoint (or `rtmdet`) | Detector family: `rtmdet`, `yolox`, `nanodet_plus`, `yolov1` |
 | `--arch` | from checkpoint (or `tiny`) | Architecture scale variant |
 | `--img-size` | from checkpoint (or `640`) | Square inference resolution |
 | `--num-classes` | from checkpoint (or `80`) | Number of classes |
