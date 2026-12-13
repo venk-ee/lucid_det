@@ -10,7 +10,7 @@ Pure PyTorch object detection without OpenMMLab or MMCV dependencies.
 | **Models** | Model family overview, variants, Python & CLI usage | [Models Overview](models/README.md) |
 | **Modes** | Training loop, validation/COCO AP, CLI & Python inference | [Train](modes/train.md) · [Val](modes/val.md) · [Predict](modes/predict.md) |
 | **Datasets** | COCO JSON layout, `xyxy` box convention, built-in `coco8` | [Datasets](datasets/README.md) · [COCO8](datasets/coco8.md) |
-| **Guides** | Official weight conversion and adding custom modules | [Weights](guides/weights.md) · [Custom Components](guides/custom_components.md) |
+| **Guides** | Official weight conversion, custom modules, and the RTMDet AP parity fix | [Weights](guides/weights.md) · [Custom Components](guides/custom_components.md) · [RTMDet AP Parity](guides/rtmdet_ap_parity.md) |
 | **Reference** | Package-by-package module and symbol map | [API Reference](reference/README.md) |
 
 ## Model Docs
