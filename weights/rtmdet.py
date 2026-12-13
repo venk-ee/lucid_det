@@ -97,7 +97,7 @@ PRESETS: Tuple[ModelWeightPreset, ...] = (
         mean=(123.675, 116.28, 103.53),
         std=(58.395, 57.12, 57.375),
         input_size=(640, 640),
-        description="RTMDet-s pretrained on COCO (80 classes, 40.3 mAP)",
+        description="RTMDet-s pretrained on COCO (80 classes, 44.6 mAP)",
     ),
     ModelWeightPreset(
         name="rtmdet_tiny",
@@ -111,7 +111,7 @@ PRESETS: Tuple[ModelWeightPreset, ...] = (
         mean=(123.675, 116.28, 103.53),
         std=(58.395, 57.12, 57.375),
         input_size=(640, 640),
-        description="RTMDet-tiny pretrained on COCO (80 classes, 33.2 mAP)",
+        description="RTMDet-tiny pretrained on COCO (80 classes, 41.1 mAP)",
     ),
     *(
         ModelWeightPreset(

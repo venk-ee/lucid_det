@@ -10,6 +10,7 @@ import torch
 import torch.nn as nn
 
 from backbones.common import ConvModule, DepthwiseSeparableConv
+from core.constants import RTMDET_BN_EPS
 from core.outputs import DetectionOutput
 
 
@@ -41,6 +42,7 @@ class SepBNHead(nn.Module):
         with_objectness: Whether to predict an objectness branch.
         exp_on_reg: Whether to apply exp() to regression predictions (e.g. for scales s/m/l).
         pred_kernel_size: Kernel size of the final prediction 1x1 conv.
+        bn_eps: BatchNorm epsilon (SyncBN parity for RTMDet).
     """
 
     def __init__(
@@ -55,6 +57,7 @@ class SepBNHead(nn.Module):
         with_objectness: bool = False,
         exp_on_reg: bool = False,
         pred_kernel_size: int = 1,
+        bn_eps: float = RTMDET_BN_EPS,
     ) -> None:
         super().__init__()
         self.num_classes = num_classes
@@ -82,8 +85,8 @@ class SepBNHead(nn.Module):
 
         def make_conv(cin: int, cout: int) -> nn.Module:
             if use_depthwise:
-                return DepthwiseSeparableConv(cin, cout, 3)
-            return ConvModule(cin, cout, 3)
+                return DepthwiseSeparableConv(cin, cout, 3, bn_eps=bn_eps)
+            return ConvModule(cin, cout, 3, bn_eps=bn_eps)
 
         self.cls_convs = nn.ModuleList()
         self.reg_convs = nn.ModuleList()

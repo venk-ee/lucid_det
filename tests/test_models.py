@@ -213,7 +213,7 @@ def test_multiclass_nms_from_logits() -> None:
     from core.nms import multiclass_nms, multiclass_nms_batch
 
     boxes = torch.tensor([[10.0, 10.0, 50.0, 50.0], [20.0, 20.0, 60.0, 60.0]])
-    # Logits where values fall inside [0, 1] - heuristic would fail, but from_logits=True works deterministically
+    # Logits inside [0, 1]: only explicit from_logits=True sigmoids them
     logits = torch.tensor([[0.5, 0.2], [0.1, 0.4]])
 
     det_boxes, det_scores, det_labels = multiclass_nms(
@@ -235,3 +235,113 @@ def test_multiclass_nms_from_logits() -> None:
     batch_res = multiclass_nms_batch(batch_boxes, batch_logits, score_thresh=0.01, from_logits=True)
     assert len(batch_res) == 1
     assert "boxes" in batch_res[0] and "scores" in batch_res[0]
+
+
+def test_rtmdet_bn_eps_matches_syncbn_official() -> None:
+    """Official RTMDet SyncBN uses eps=1e-5; eps=0.001 loses ~6 AP on val."""
+    import torch.nn as nn
+
+    from models import build_detector
+
+    model = build_detector("rtmdet", arch="tiny", num_classes=80)
+    eps_values = {m.eps for m in model.modules() if isinstance(m, nn.BatchNorm2d)}
+    assert eps_values == {1e-5}
+    # Class-level defaults carry MMDetection test_cfg parity (not only TrainConfig).
+    assert model.score_thresh == 0.001
+    assert model.max_num == 300
+    assert model.nms_pre == 30000
+    assert model.multi_label is True
+
+
+def test_multiclass_nms_multi_label_flattens_classes() -> None:
+    """MMDetection parity: one anchor may emit multiple class detections."""
+    from core.nms import multiclass_nms
+
+    boxes = torch.tensor([[10.0, 10.0, 50.0, 50.0]])
+    probs = torch.tensor([[0.9, 0.8, 0.0015]])
+
+    # Single-label mode keeps only the best class for the anchor.
+    _, _, labels_single = multiclass_nms(boxes, probs, score_thresh=0.001, from_logits=False)
+    assert labels_single.tolist() == [0]
+
+    # Multi-label mode flattens (box, class) candidates above threshold.
+    det_boxes, det_scores, det_labels = multiclass_nms(
+        boxes,
+        probs,
+        score_thresh=0.001,
+        from_logits=False,
+        nms_pre=30000,
+        multi_label=True,
+        max_num=300,
+    )
+    assert det_labels.tolist() == [0, 1, 2]
+    assert torch.allclose(det_boxes[0], boxes[0])
+
+    # nms_pre caps flattened candidates by score before NMS.
+    _, _, labels_topk = multiclass_nms(
+        boxes,
+        probs,
+        score_thresh=0.001,
+        from_logits=False,
+        nms_pre=1,
+        multi_label=True,
+    )
+    assert labels_topk.tolist() == [0]
+
+    # Production path: logits are sigmoided before flatten/threshold/top-k.
+    from core.nms import multiclass_nms_batch
+
+    logits = torch.tensor([[2.0, 0.0, -5.0]])
+    _, det_scores_logits, det_labels_logits = multiclass_nms(
+        boxes, logits, score_thresh=0.001, from_logits=True, multi_label=True, nms_pre=30000
+    )
+    assert det_labels_logits.tolist() == [0, 1, 2]
+    assert torch.allclose(det_scores_logits, logits.sigmoid()[0], atol=1e-5)
+
+    batch_res = multiclass_nms_batch(
+        boxes.unsqueeze(0),
+        probs.unsqueeze(0),
+        score_thresh=0.001,
+        from_logits=False,
+        multi_label=True,
+    )
+    assert batch_res[0]["labels"].tolist() == [0, 1, 2]
+
+    # Per-level nms_pre: top-1 per stride level, not one global top-1.
+    level_boxes = torch.tensor(
+        [
+            [0.0, 0.0, 10.0, 10.0],
+            [20.0, 20.0, 30.0, 30.0],
+            [40.0, 40.0, 50.0, 50.0],
+            [60.0, 60.0, 70.0, 70.0],
+        ]
+    )
+    level_probs = torch.tensor([[0.9, 0.0], [0.8, 0.0], [0.7, 0.0], [0.6, 0.0]])
+    _, level_scores, level_labels = multiclass_nms(
+        level_boxes,
+        level_probs,
+        score_thresh=0.001,
+        from_logits=False,
+        nms_pre=1,
+        multi_label=True,
+        anchor_strides=torch.tensor([8, 8, 16, 16]),
+    )
+    assert level_labels.tolist() == [0, 0]
+    assert torch.allclose(level_scores, torch.tensor([0.9, 0.7]))
+
+    # Degenerate boxes (MMDet min_bbox_size=0) are dropped.
+    empty_boxes, empty_scores, empty_labels = multiclass_nms(
+        torch.tensor([[10.0, 10.0, 0.0, 0.0]]),
+        torch.tensor([[0.9]]),
+        score_thresh=0.001,
+        from_logits=False,
+        multi_label=True,
+    )
+    assert empty_boxes.shape == (0, 4) and empty_scores.shape == (0,) and empty_labels.shape == (0,)
+
+    got_boxes, got_scores, got_labels = multiclass_nms(
+        torch.empty((0, 4)), torch.empty((0, 3)), multi_label=True
+    )
+    assert got_boxes.shape == (0, 4) and got_scores.shape == (0,) and got_labels.shape == (0,)
+    with pytest.raises(ValueError, match="scores must have shape"):
+        multiclass_nms(boxes, torch.tensor([[0.5, 0.5], [0.4, 0.4]]), from_logits=False)
