@@ -26,7 +26,7 @@ checkpoint, as recorded in the `rtmdet_tiny` preset description in
 strict-load conversions of it.
 
 ‡ LucidDet-measured: 40.9 AP (0.40883) on the full 5,000-image COCO
-val2017, from a Kaggle CPU run of a slightly earlier iteration of the fix
+val2017, from a full-val CPU run of a slightly earlier iteration of the fix
 in [PR #21](https://github.com/venk-ee/lucid_det/pull/21). The final
 simplified code was verified identical on a 300-image subset (AP 0.4456
 for both iterations) and by differential tests. A full-val re-run of the
@@ -167,8 +167,8 @@ assumptions of the library functions it calls.
 - **Subset check.** The final simplified code was verified identical to
   the earlier iteration on a 300-image subset (AP 0.4456 in both cases)
   and covered by differential tests, per the PR (#21) description.
-- **Full-val measurement.** The 0.40883 AP (40.9) figure comes from the
-  full 5,000-image COCO val2017 Kaggle CPU run of the earlier iteration
+- **Full-val measurement.** The 0.40883 AP (40.9) figure comes from a
+  full-val CPU run on the full 5,000-image COCO val2017 of the earlier iteration
   (observed bench elapsed was about 23 minutes in that run; treat that as
   a bench observation, not a speed claim). The final-code full-val re-run
   is still pending — see the ‡ footnote above.
@@ -225,7 +225,7 @@ the tiny weights. Do not override `--score-thresh` or `--nms-thresh` if
 your goal is parity — the defaults already carry the `test_cfg` values.
 Adjust `--batch-size`, `--workers`, and `--device` (e.g. `cuda`) to your
 machine; they affect throughput, not the metric definition. On a hosted
-notebook such as Kaggle, the same clone-and-evaluate steps apply: mount
+notebook, the same clone-and-evaluate steps apply: mount
 or copy COCO val2017 and point `--data-root`, `--val-img`, and
 `--val-ann` at it.
 
@@ -261,6 +261,8 @@ without touching a single weight.
 ## Related
 
 - [PR #21: fix(rtmdet): BN eps 1e-5 + MMDetection multi-label NMS parity](https://github.com/venk-ee/lucid_det/pull/21)
+- [RTMDet AP parity notebook (executable)](../../notebooks/rtmdet_ap_parity.ipynb)
+- [Kaggle CLI benchmark](kaggle_benchmark.md)
 - [Val guide](../modes/val.md) and [Weights guide](weights.md)
 - [Quickstart](../quickstart.md) and [RTMDet model page](../models/rtmdet.md)
 - Code: [`core/constants.py`](../../core/constants.py),

@@ -21,7 +21,7 @@ LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-prove
 | RTMDet-l | 640×640 | 51.4† | 52.32M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_l) |
 
 † Upstream-published COCO val2017 AP (AP50:95, no TTA) for the original OpenMMLab MMYOLO checkpoint; LucidDet weights are strict-load conversions of it. Params counted in LucidDet (num_classes=80).
-‡ LucidDet-measured: 40.9 AP (0.40883) on the full 5,000-image COCO val2017, Kaggle CPU run of a slightly earlier iteration of the parity fix in [PR #21](https://github.com/venk-ee/lucid_det/pull/21); the final simplified code was verified identical on a 300-image subset (AP 0.4456). Full-val re-run with final code pending.
+‡ LucidDet-measured: 40.9 AP (0.40883) on the full 5,000-image COCO val2017, measured in a run of a slightly earlier iteration of the parity fix in [PR #21](https://github.com/venk-ee/lucid_det/pull/21); the final simplified code was verified identical on a 300-image subset (AP 0.4456). Full-val re-run with final code pending.
 
 YOLOX and NanoDet-Plus variants, architectures, and training: see [Models](docs/models/README.md).
 
