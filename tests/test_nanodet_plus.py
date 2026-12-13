@@ -1,5 +1,7 @@
 """Unit tests for NanoDet-Plus components, loss, and model contracts."""
 
+from pathlib import Path
+
 import pytest
 import torch
 
@@ -9,6 +11,7 @@ from heads import NanoDetPlusHead, build_head
 from losses import DistributionFocalLoss, NanoDetPlusLoss
 from models import NanoDetPlus, build_detector
 from necks import GhostPAN, build_neck
+from weights.nanodet_plus import convert_nanodet_plus
 
 
 @pytest.mark.parametrize(
@@ -112,3 +115,15 @@ def test_nanodet_plus_train_backward_and_eval(arch: str) -> None:
         export_out = model(x, training_override=True)
     assert export_out.aux_outputs is None
     assert export_out.detections is None
+
+
+@pytest.mark.parametrize("preset", ["nanodet_plus_m_416", "nanodet_plus_m_1.5x_416"])
+def test_convert_nanodet_plus_dummy_checkpoint(tmp_path: Path, preset: str) -> None:
+    src = tmp_path / "src.pth"
+    dst = tmp_path / "dst.pth"
+    torch.save({}, src)
+
+    result = convert_nanodet_plus(src, dst, preset=preset)
+
+    assert result == dst
+    assert dst.exists()

@@ -70,7 +70,7 @@ def convert_nanodet_plus(
 
     cfg = PRESETS[preset]
     n_cls = int(num_classes if num_classes is not None else cfg["num_classes"])
-    model = build_nanodet_plus(variant=cfg["variant"], num_classes=n_cls)
+    model = build_nanodet_plus(arch=cfg["variant"], num_classes=n_cls)
     model_sd = model.state_dict()
 
     raw_sd = extract_state_dict(torch.load(src_path, map_location="cpu", weights_only=False))
@@ -88,7 +88,7 @@ def convert_nanodet_plus(
     if strict and missing:
         raise RuntimeError(f"Missing keys during NanoDet-Plus conversion: {missing[:10]}")
 
-    return save_checkpoint_file(
+    save_checkpoint_file(
         mapped_sd,
         dst_path,
         meta={
@@ -99,3 +99,4 @@ def convert_nanodet_plus(
             "input_size": list(cfg["input_size"]),
         },
     )
+    return Path(dst_path)
