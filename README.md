@@ -9,11 +9,11 @@ LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-prove
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-![RTMDet-tiny predictions on a COCO8 validation image](docs/assets/rtmdet_tiny_prediction.jpg)
+![RTMDet-tiny predictions (bus and people) on the Ultralytics demo image](docs/assets/rtmdet_tiny_prediction.jpg)
 
-![LucidDet quickstart: real terminal recording of downloading weights and running inference](docs/assets/luciddet_quickstart.gif)
+![LucidDet quickstart: terminal recording of downloading weights and running inference](docs/assets/luciddet_quickstart.gif)
 
-*Real terminal recording — download the weights, run inference, open the result. Exact commands in [Quick Start](#quick-start) below.*
+*Terminal recording rendered from a real PTY session at ~3× (setup pre-done) — downloads the weights and runs inference on a COCO8 image, then shows the produced image. Exact commands in [Quick Start](#quick-start) below. Hero image: RTMDet-tiny on Ultralytics' demo `bus.jpg`.*
 
 ## Benchmarks
 
