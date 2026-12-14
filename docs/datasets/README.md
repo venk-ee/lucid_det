@@ -15,12 +15,16 @@ data/
 └── val2017/
 ```
 
+YOLOv1 overrides these defaults (`training_scripts/yolov1/config.py`): `annotations/voc07_train.json`, `annotations/voc07_val.json`, `images/` for both splits, 20 classes, 448px.
+
+Place COCO 2017 under `data/` yourself. Training does not download it.
+
 You can override every path on the CLI with `--data-root`, `--train-img`, `--train-ann`, `--val-img`, and `--val-ann`.
 
 ## Box Format Convention
 
 - **COCO JSON input**: Annotations in `instances_*.json` use standard COCO `[x, y, w, h]` pixel coordinates.
-- **Internal pipeline (`DetDataset` + `transforms` + `losses` + `assigners`)**: [`build_det_transform`](../../transforms/det_transforms.py) converts boxes to absolute pixel `xyxy` (`[x1, y1, x2, y2]`) tensors. Model predictions are also in `xyxy` pixel coordinates.
+- **Internal pipeline**: `build_det_transform` converts boxes to absolute pixel `xyxy` (`[x1, y1, x2, y2]`) tensors. Model predictions use the same `xyxy` format.
 
 ## Custom COCO Dataset Checklist
 

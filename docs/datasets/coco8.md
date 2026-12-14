@@ -12,7 +12,9 @@ data/coco8/
 ├── images/
 │   ├── train/   # 4 images
 │   └── val/     # 4 images
-└── labels/      # unused by lucid_det (COCO JSON is used instead)
+├── labels/      # unused by lucid_det (COCO JSON is used instead)
+├── LICENSE
+└── README.md
 ```
 
 ## Smoke-Test Commands

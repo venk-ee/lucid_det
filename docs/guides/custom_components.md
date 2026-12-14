@@ -28,7 +28,7 @@ model = SingleStageDetector(backbone=backbone, neck=neck, head=head)
 To plug in your own pure PyTorch module:
 
 - **Backbone**: `forward(x)` returns a `List[Tensor]` (e.g. `[P3, P4, P5]`) and exposes `.out_channels` and `.strides`.
-- **Neck**: `forward(feats)` takes `List[Tensor]` and returns `List[Tensor]` with `.out_channels` and `.strides`.
+- **Neck**: `forward(feats)` takes `List[Tensor]` and returns `List[Tensor]`, exposes `.out_channels`, and exposes `.strides` if it changes strides (otherwise the detector falls back to `backbone.strides`).
 - **Head**: `forward(feats)` returns a head output object/namedtuple/dict compatible with your loss and `SingleStageDetector.postprocess()`.
 
 ## Registering in Package Maps

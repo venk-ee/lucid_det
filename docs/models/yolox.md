@@ -7,7 +7,7 @@ Anchor-free decoupled detector built with `CSPDarknet`, `YOLOXPAFPN`, and `YOLOX
 - **Backbone**: [`CSPDarknet`](../../backbones/cspdarknet.py): 6x6 stem + Dark2 to Dark5 stages with SPPF. Outputs `[P3, P4, P5]` at strides `(8, 16, 32)`.
 - **Neck**: [`YOLOXPAFPN`](../../necks/pafpn.py): FPN + PAN feature fusion with `num_csp_blocks` scaled by model depth.
 - **Head**: [`YOLOXHead`](../../heads/yolox_head.py): decoupled classification and regression/objectness branches.
-- **Assigner & Losses**: [`DynamicSoftLabelAssigner`](../../assigners/simota.py) (`SimOTA`) with `det_loss` (`qfl` + `ciou` by default in [`training_scripts/yolox/config.py`](../../training_scripts/yolox/config.py); also supports `BCEWithLogitsLoss` + `IoULoss`).
+- **Assigner & Losses**: [`dynamic_soft_label_assign`](../../assigners/simota.py) (SimOTA) with `det_loss` (`qfl` + `ciou` by default in [`training_scripts/yolox/config.py`](../../training_scripts/yolox/config.py); also supports `BCEWithLogitsLoss` + `IoULoss`).
 - **Model class**: [`YOLOX`](../../models/yolox.py)
 
 ## Variants

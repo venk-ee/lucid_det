@@ -1,6 +1,6 @@
 # LucidDet
 
-LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-proven detectors (RTMDet, YOLOX, NanoDet-Plus, and YOLOv1) for students and researchers who want to read, modify, and train object detectors without MMCV or MMEngine.
+LucidDet is a pure-PyTorch reimplementation of RTMDet, YOLOX, NanoDet-Plus, and YOLOv1 — no MMCV or MMEngine — for students and researchers who want to read, modify, and train object detectors.
 
 [![CI](https://github.com/venk-ee/lucid_det/actions/workflows/ci.yml/badge.svg)](https://github.com/venk-ee/lucid_det/actions/workflows/ci.yml)
 [![CodeRabbit Reviews](https://img.shields.io/coderabbit/prs/github/venk-ee/lucid_det?label=Reviewed%20by%20CodeRabbit&logo=coderabbit)](https://coderabbit.ai)
@@ -9,11 +9,9 @@ LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-prove
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 
-![RTMDet-tiny predictions (bus and people) on the Ultralytics demo image](docs/assets/rtmdet_tiny_prediction.jpg)
+![RTMDet-tiny training on coco8 — 12 epochs](docs/assets/luciddet_training.gif)
 
-![LucidDet quickstart: terminal recording of downloading weights and running inference](docs/assets/luciddet_quickstart.gif)
-
-*Terminal recording rendered from a real PTY session at ~3× (setup pre-done) — downloads the weights and runs inference on a COCO8 image, then shows the produced image. Exact commands in [Quick Start](#quick-start) below. Hero image: RTMDet-tiny on Ultralytics' demo `bus.jpg`.*
+*Real fine-tune on `coco8` (4 val images, smoke test), sped up — best val AP 0.657, `best.pth` saved. Command in [Train guide](docs/modes/train.md).*
 
 ## Benchmarks
 
@@ -24,27 +22,37 @@ LucidDet is a clean, modular, pure-PyTorch reimplementation of MMDetection-prove
 | RTMDet-m | 640×640 | 49.3† | 24.71M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_m) |
 | RTMDet-l | 640×640 | 51.4† | 52.32M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_l) |
 
-† Upstream-published COCO val2017 AP (AP50:95, no TTA) for the original OpenMMLab MMYOLO checkpoint; LucidDet weights are strict-load conversions of it. Params counted in LucidDet (num_classes=80).
-‡ LucidDet-measured: 40.9 AP (0.40883) on the full 5,000-image COCO val2017, measured in a run of a slightly earlier iteration of the parity fix in [PR #21](https://github.com/venk-ee/lucid_det/pull/21); the final simplified code was verified identical on a 300-image subset (AP 0.4456). Full-val re-run with final code pending.
+† Official checkpoint AP — our weights are conversions of it. Params are LucidDet counts.
+‡ Measured by us (earlier fix version): 40.9 AP on full COCO val2017; both versions measured 44.56 AP on a 300-image subset. Full re-run pending.
 
-YOLOX and NanoDet-Plus variants, architectures, and training: see [Models](docs/models/README.md).
+YOLOX, NanoDet-Plus, and YOLOv1: [Models](docs/models/README.md).
 
 ## Quick Start
+
+Train RTMDet-tiny on COCO 2017 (expects `train2017/`, `val2017/`, `annotations/` under `data/` — nothing is downloaded for you):
 
 ```bash
 git clone https://github.com/venk-ee/lucid_det.git
 cd lucid_det
 uv sync
+./train.sh rtmdet --arch tiny --epochs 100
+```
+
+The bundled `coco8` dataset is only for smoke-testing — see [docs/quickstart.md](docs/quickstart.md). Checkpoints are saved under `work_dirs/`.
+
+Or run a pretrained model — download the weights, then inference:
+
+```bash
 mkdir -p checkpoints outputs
 curl -L https://huggingface.co/venk-0/luciddet-weights/resolve/main/rtmdet_tiny/rtmdet_tiny.safetensors -o checkpoints/rtmdet_tiny.safetensors
 ./train.sh python tools/infer.py \
-  --img data/coco8/images/val/000000000036.jpg \
+  --img path/to/image.jpg \
   --weights checkpoints/rtmdet_tiny.safetensors \
-  --out outputs/pred_rtmdet_tiny.jpg \
+  --out outputs/pred.jpg \
   --thr 0.3
 ```
 
-Training, smoke tests, and custom datasets: see [docs/quickstart.md](docs/quickstart.md). Pretrained weights (.safetensors/.pth/.onnx) for all families: [venk-0/luciddet-weights](https://huggingface.co/venk-0/luciddet-weights).
+Training, smoke tests, and custom datasets: see [docs/quickstart.md](docs/quickstart.md). Pretrained weights (.safetensors/.pth/.onnx) for RTMDet (tiny–l), YOLOX (tiny–x), and NanoDet-Plus-m-416: [venk-0/luciddet-weights](https://huggingface.co/venk-0/luciddet-weights). No YOLOv1 weights are hosted in that repo; convert your own with [Weights](docs/guides/weights.md).
 
 ## Supported Architectures
 
@@ -52,7 +60,7 @@ Training, smoke tests, and custom datasets: see [docs/quickstart.md](docs/quicks
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **RTMDet** | `CSPNeXt` | `CSPNeXtPAFPN` | `SepBNHead` | `SimOTA` | `QualityFocalLoss` + `CIoULoss` / `GIoULoss` |
 | **YOLOX** | `CSPDarknet` | `YOLOXPAFPN` | `YOLOXHead` | `SimOTA` | `QualityFocalLoss` / `BCEWithLogitsLoss` + `CIoULoss` / `IoULoss` |
-| **NanoDet-Plus** | `ShuffleNetV2` | `GhostPAN` | `NanoDetPlusHead` | `SimOTA` / AGM | `QualityFocalLoss` + `GIoULoss` + `DistributionFocalLoss` |
+| **NanoDet-Plus** | `ShuffleNetV2` | `GhostPAN` | `NanoDetPlusHead` | `SimOTA` (+ training-only AGM aux loss) | `QualityFocalLoss` + `GIoULoss` + `DistributionFocalLoss` |
 | **YOLOv1** | `Darknet24` | `IdentityNeck` | `YOLOv1Head` | Dense grid | `YOLOv1Loss` (MSE) |
 
 ## Documentation
@@ -62,7 +70,7 @@ Training, smoke tests, and custom datasets: see [docs/quickstart.md](docs/quicks
 | **Docs Hub** | Full documentation index | [docs/README.md](docs/README.md) |
 | **Quickstart** | Install, sanity check, `coco8` smoke train, inference | [docs/quickstart.md](docs/quickstart.md) |
 | **Models** | Family pages, variants, Python & CLI usage | [docs/models/README.md](docs/models/README.md) |
-| **Modes** | Train, Val, and Predict guides | [docs/modes/train.md](docs/modes/train.md) |
-| **Datasets** | COCO JSON format & built-in `coco8` | [docs/datasets/README.md](docs/datasets/README.md) |
-| **Guides** | Weight conversion & custom components | [docs/guides/weights.md](docs/guides/weights.md) |
+| **Modes** | Train, Val, and Predict guides | [Train](docs/modes/train.md) · [Val](docs/modes/val.md) · [Predict](docs/modes/predict.md) |
+| **Datasets** | COCO JSON format & built-in `coco8` | [docs/datasets/README.md](docs/datasets/README.md) · [COCO8](docs/datasets/coco8.md) |
+| **Guides** | Weight conversion, custom components, RTMDet AP parity & Kaggle benchmark | [Weights](docs/guides/weights.md) · [Custom Components](docs/guides/custom_components.md) · [RTMDet AP Parity](docs/guides/rtmdet_ap_parity.md) · [Kaggle Benchmark](docs/guides/kaggle_benchmark.md) |
 | **API Reference** | Module and symbol map | [docs/reference/README.md](docs/reference/README.md) |

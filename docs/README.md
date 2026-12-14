@@ -15,7 +15,4 @@ Pure PyTorch object detection without OpenMMLab or MMCV dependencies.
 
 ## Model Docs
 
-- [RTMDet](models/rtmdet.md): `CSPNeXt` + `CSPNeXtPAFPN` + `SepBNHead`
-- [YOLOX](models/yolox.md): `CSPDarknet` + `YOLOXPAFPN` + `YOLOXHead`
-- [NanoDet-Plus](models/nanodet_plus.md): `ShuffleNetV2` + `GhostPAN` + `NanoDetPlusHead` (+ training-only AGM)
-- [YOLOv1](models/yolov1.md): `Darknet24` + `YOLOv1Head`
+See [Models Overview](models/README.md) for the family table.

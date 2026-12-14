@@ -22,6 +22,8 @@ Run the built-in forward/backward/NMS check across RTMDet, YOLOX, NanoDet-Plus, 
 
 `train.sh` sets up any `.venv` cuDNN shared library paths automatically and runs via `uv run python` when no virtualenv is active. You can also run `uv run python tools/sanity.py` directly.
 
+For full training, place COCO 2017 under `data/` (`train2017/`, `val2017/`, `annotations/`) and run training without the `coco8` flags below (YOLOv1 defaults differ; see [Modes: Train](modes/train.md)). Nothing is downloaded for you. `coco8` below is only a smoke test.
+
 ## 3. Smoke Train on `coco8`
 
 Run a quick 2-epoch training check using the bundled [data/coco8](../data/coco8) dataset (4 train images, 4 val images):
@@ -36,20 +38,9 @@ Run a quick 2-epoch training check using the bundled [data/coco8](../data/coco8)
   --epochs 2 --batch-size 2 --workers 0
 ```
 
-Or with RTMDet:
+RTMDet, YOLOX, and YOLOv1 smoke commands: see [Datasets: COCO8](datasets/coco8.md).
 
-```bash
-./train.sh rtmdet \
-  --arch tiny \
-  --data-root data/coco8 \
-  --train-img images/train \
-  --train-ann annotations/instances_train.json \
-  --val-img images/val \
-  --val-ann annotations/instances_val.json \
-  --epochs 2 --batch-size 2 --workers 0
-```
-
-Checkpoints (`last.pth` and `best.pth`) are saved under `work_dirs/`. See [Modes: Train](modes/train.md) and [Datasets: COCO8](datasets/coco8.md) for more options.
+Checkpoints go under `work_dirs/<exp>/`: `last.pth` every epoch, `best.pth` only when validation improves. See [Modes: Train](modes/train.md) and [Datasets: COCO8](datasets/coco8.md) for more options.
 
 ## 4. Convert Weights & Run Inference
 

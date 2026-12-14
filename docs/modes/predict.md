@@ -21,7 +21,7 @@ Run single-image inference from the CLI with [`tools/infer.py`](../../tools/infe
 | `--img` | required | Path to input image |
 | `--weights` | required | Path to `.pth`, `.pt`, or `.safetensors` checkpoint |
 | `--family` | from checkpoint (or `rtmdet`) | Detector family: `rtmdet`, `yolox`, `nanodet_plus`, `yolov1` |
-| `--arch` | from checkpoint (or `tiny`) | Architecture scale variant |
+| `--arch` | from checkpoint (or `m` for `nanodet_plus`, `tiny` otherwise) | Architecture scale variant |
 | `--img-size` | from checkpoint (or `640`) | Square inference resolution |
 | `--num-classes` | from checkpoint (or `80`) | Number of classes |
 | `--split-size` | from checkpoint (or `7`) | YOLOv1 grid size `S` |
@@ -33,7 +33,7 @@ Run single-image inference from the CLI with [`tools/infer.py`](../../tools/infe
 
 ## Python Inference
 
-All [`SingleStageDetector`](../../models/single_stage.py) models follow the same `eval()` contract (including [`NanoDetPlus`](../../models/nanodet_plus.py), which automatically bypasses its training-only AGM branch in `eval()` mode):
+All `SingleStageDetector` models return detections the same way in `eval()` mode. NanoDet-Plus skips its training-only AGM branch in `eval()`.
 
 ```python
 import torch
@@ -49,12 +49,14 @@ with torch.no_grad():
     out = model(x)
 
 det = out.detections[0]
-print(det.boxes, det.scores, det.labels)  # boxes in xyxy pixel coordinates
+print(det["boxes"], det["scores"], det["labels"])  # boxes in xyxy pixel coordinates
 ```
+
+`checkpoints/rtmdet_s.pth` is created by the `convert_weights.py` step in [Quickstart](../quickstart.md); `outputs/` is created by `infer.py`.
 
 ### Export Mode (Raw Head Outputs)
 
-Set `model.export_mode = True` before `model(x)` to skip postprocessing/NMS (and skip AGM on `NanoDetPlus`) and return raw head tensors for ONNX/TorchScript export:
+Set `model.export_mode = True` before `model(x)` to skip postprocessing/NMS (and the AGM on NanoDet-Plus). RTMDet/YOLOX/YOLOv1 return `(pred_boxes, pred_cls.sigmoid())`; NanoDet-Plus returns its head output object (no detections, `aux_outputs` is `None`):
 
 ```python
 model.eval()
