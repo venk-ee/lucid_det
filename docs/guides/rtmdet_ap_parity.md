@@ -1,4 +1,4 @@
-# RTMDet AP Parity: Closing a 6.4-Point Gap in Pure PyTorch
+# RTMDet AP Parity: 34.5 → 40.9 AP in Pure PyTorch
 
 LucidDet reimplements RTMDet in pure PyTorch and loads strict-load
 conversions of the official OpenMMLab checkpoints (see
@@ -102,18 +102,14 @@ these stages:
 | `max_num` (`max_per_img`) | 100 | 300 |
 | Degenerate boxes | kept | dropped (width, height > 0) |
 
-These are now the class-level defaults in
+These are now the constructor defaults in
 [`models/rtmdet.py`](../../models/rtmdet.py), so building an `RTMDet`
 detector gets parity behavior unless explicitly overridden:
 
 ```python
-class RTMDet:  # defaults follow MMDetection RTMDet test_cfg; override for fast inference
-    score_thresh: float = 0.001
-    nms_thresh: float = 0.65
-    max_num: int = 300
-    nms_pre: int = 30000
-    multi_label: bool = True
-    bn_eps: float = RTMDET_BN_EPS
+def __init__(self, ..., score_thresh: float = 0.001, nms_thresh: float = 0.65,
+             max_num: int = 300, ..., nms_pre: int = 30000,
+             multi_label: bool = True, bn_eps: float = RTMDET_BN_EPS, ...):
 ```
 
 > API note: `from_logits` in `multiclass_nms` changed from an
@@ -152,9 +148,7 @@ A common translation preserves within-class IoU exactly, so suppression
 decisions are unchanged apart from removing the cross-class artifact. A
 regression test in `tests/test_models.py` covers a negative-coordinate
 box emitted for two classes: both labels survive, and the returned box
-keeps its original negative coordinates. This is the kind of edge case
-that only shows up when post-processing code is reviewed against the
-assumptions of the library functions it calls.
+keeps its original negative coordinates.
 
 ## How the Fix Was Verified
 
@@ -193,7 +187,7 @@ curl -L https://huggingface.co/venk-0/luciddet-weights/resolve/main/rtmdet_tiny/
   --thr 0.3
 ```
 
-Notes: `tools/infer.py` reads the architecture and preprocessing metadata
+Notes: `tools/infer.py` reads family, arch, num_classes, and input_size
 from the checkpoint, so `--family`/`--arch` are not needed here. Its
 `--conf`/`--thr` flag defaults to 0.3, which is a display-oriented
 threshold for the smoke image — it is not the 0.001 parity threshold the
@@ -219,7 +213,7 @@ images and `annotations/instances_val2017.json` under your data root
 ```
 
 Conversion runs a strict `load_state_dict` plus a dummy forward pass
-before saving (see [Weights](weights.md)). `--arch tiny` matters: the
+before saving (only on an exact key match; see [Weights](weights.md)). `--arch tiny` matters: the
 RTMDet training config defaults to `s`, so omitting it would mismatch
 the tiny weights. Do not override `--score-thresh` or `--nms-thresh` if
 your goal is parity — the defaults already carry the `test_cfg` values.
@@ -238,8 +232,8 @@ You can also run the test suite locally with `uv run pytest tests/`
    is per level or global), NMS IoU, `max_per_img`, multi-label vs
    best-class decoding, and `min_bbox_size` all change the measured AP.
 2. **Audit normalization defaults component by component.** Framework
-   defaults (e.g. SyncBN `eps=1e-5`) vs library defaults (e.g.
-   `BatchNorm2d`/`ConvModule` `eps=0.001`) differ silently. Distinguish
+   defaults (e.g. SyncBN `eps=1e-5`) vs this repo's `ConvModule` default
+   (`eps=0.001`; `torch.nn.BatchNorm2d` itself defaults to `1e-5`) differ silently. Distinguish
    eval-active parameters (`eps`) from training-only ones (momentum).
 3. **Check checkpoint conversion strictness.** Convert with `strict=True`
    plus a dummy forward pass; a partial load can hide renamed or missing
@@ -254,9 +248,9 @@ You can also run the test suite locally with `uv run pytest tests/`
    re-run is still pending.
 
 Parity is a property of the whole inference path — normalization,
-decoding, and evaluation settings — not just of the weights. A 6.4 AP gap
-turned out to be two defaults and one review-caught bug, all fixable
-without touching a single weight.
+decoding, and evaluation settings — not just of the weights. AP rose
+6.4 points (34.5 → 40.9), leaving 0.2 to the 41.1 upstream figure — all
+without touching a weight.
 
 ## Related
 

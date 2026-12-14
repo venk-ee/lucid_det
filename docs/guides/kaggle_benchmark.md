@@ -19,13 +19,12 @@ not a speed claim. Scoring is unchanged from the [Val guide](../modes/val.md).
 
 ## Prerequisites
 
-- A Kaggle account, and an API token from the settings page saved as
-  `~/.kaggle/kaggle.json` with `chmod 600` — never commit or share it
-  (CLI 2.2.5 also offers `kaggle auth login`).
+- A Kaggle account signed in with the CLI: `kaggle auth login`
+  (creates `~/.kaggle/access_token`) — never commit or share `~/.kaggle/`.
 - The Kaggle CLI (install verified for this guide):
 
   ```bash
-  uv tool install --force --with six kaggle
+  uv tool install --force --with six kaggle==2.2.5
   kaggle --version   # Kaggle CLI 2.2.5
   ```
 
@@ -33,7 +32,7 @@ not a speed claim. Scoring is unchanged from the [Val guide](../modes/val.md).
 
 ## 1. Prepare the inputs dataset (yours)
 
-Staging folder with exactly the files `bench.py` expects:
+Staging folder for `kaggle datasets create` (zip + weights + annotation are what `bench.py` reads; metadata is for the CLI):
 
 ```text
 lucid-bench-inputs/
@@ -43,8 +42,8 @@ lucid-bench-inputs/
 └── instances_val2017.json
 ```
 
-- `lucid_det_code.zip`: zip of a folder named `lucid_det_code` containing a clean checkout of current `main`, zipped so entries begin `lucid_det_code/` (including `lucid_det_code/training_scripts/rtmdet/eval.py`). Rebuild it whenever code changes.
-- `rtmdet_tiny.pth`: `bench.py` passes this `.pth` path to the evaluator, whose loader dispatches on suffix — do not rename a `.safetensors` download to `.pth`. Produce it locally: `./train.sh python tools/convert_weights.py --preset rtmdet_tiny`, then copy `checkpoints/rtmdet_tiny.pth` in (see [Weights](weights.md)).
+- `lucid_det_code.zip`: zip of a folder named `lucid_det_code` containing a clean checkout of current `main`, zipped so entries begin `lucid_det_code/` (including `lucid_det_code/training_scripts/rtmdet/eval.py`). Rebuild it whenever code changes. Kaggle extracts the zip into a folder named after it, so the extracted tree is `/kaggle/input/lucid-bench-inputs/lucid_det_code/lucid_det_code/` — that is why `bench.py` has the double segment.
+- `rtmdet_tiny.pth`: produce a real `.pth` — the evaluator loads it with `torch.load` (no suffix dispatch on this path), so a renamed `.safetensors` file will not load. Produce it locally: `./train.sh python tools/convert_weights.py --preset rtmdet_tiny`, then copy `checkpoints/rtmdet_tiny.pth` in (see [Weights](weights.md)).
 - `instances_val2017.json`: your COCO val2017 annotation file (see [Datasets](../datasets/README.md)).
 - `dataset-metadata.json`: the file as run, verbatim — for yours, change only `id`:
 
@@ -169,8 +168,9 @@ kernel root (the exposed output); (5) print it to the log.
 Field notes: `"code_file": "bench.py"`, `"kernel_type": "script"`;
 `"enable_gpu"/"enable_tpu": false` and `"machine_shape": ""` give a CPU run;
 `"enable_internet": false` keeps it offline. The as-run file omits
-`is_private`; add `"is_private": true` for a private kernel (the template
-from `kaggle kernels init` includes an `is_private` field).
+`is_private`, which defaults to private on push; add `"is_private": true`
+to say so explicitly (the `kaggle kernels init` template writes
+`"is_private": "true"`).
 
 ## 3. Push, monitor, fetch
 
@@ -190,7 +190,7 @@ around 0.409 (earlier-iteration measurement; see top). Live/finished logs:
 | :--- | :--- |
 | DNS error (`Errno -3`) | Keep internet off; all inputs via attached datasets, no downloads in `bench.py`. |
 | Dataset not ready | Wait for `kaggle datasets status ...` to report ready before pushing. |
-| Auth error | Check `~/.kaggle/kaggle.json`: current token, `chmod 600`, never committed. |
+| Auth error | Run `kaggle auth login` again; keep `~/.kaggle/access_token` private, never committed. |
 | Kernel stuck/failed | `kaggle kernels status` + `kaggle kernels logs`; verify `bench.py` paths vs extracted layout (code, `.pth`, annotation, images). |
 | Code/weights mismatch | Rebuild zip + convert weights from same commit, `kaggle datasets version -m "..."`, re-push. |
 

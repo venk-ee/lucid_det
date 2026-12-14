@@ -1,6 +1,6 @@
 # API Reference
 
-Package-by-package map of `lucid_det` modules and public symbols.
+Package-by-package map of the main `lucid_det` packages and public symbols.
 
 | Package | Key Symbols | Entry File |
 | :--- | :--- | :--- |
@@ -15,6 +15,7 @@ Package-by-package map of `lucid_det` modules and public symbols.
 | `transforms` | `DetectionTransform`, `build_det_transform`, `letterbox_image`, `letterbox_boxes_coco`, `unletterbox_boxes_xyxy`, `mosaic_augment`, `mixup_augment` | [`transforms/__init__.py`](../../transforms/__init__.py) |
 | `engine` | `ModelEMA`, `COCOEvaluator`, `eval_bbox`, `get_eval_backend`, `load_coco`, `build_lr_scheduler`, `get_warmup_cosine_lambda` | [`engine/__init__.py`](../../engine/__init__.py) |
 | `runners` | `generic_train`, `build_optimizer`, `set_seed`, `train_one_epoch`, `val_one_epoch`, `save_checkpoint`, `load_checkpoint` | [`runners/__init__.py`](../../runners/__init__.py) |
-| `training_scripts` | `BaseTrainConfig`, `DataConfig`, `OptimConfig`, `EvalConfig`, `add_common_training_args`, `apply_common_training_args` | [`training_scripts/base_config.py`](../../training_scripts/base_config.py) |
+| `training_scripts` | `training_scripts.base_config`: `BaseTrainConfig`, `DataConfig`, `OptimConfig`, `EvalConfig`; `training_scripts.common`: `add_common_training_args`, `apply_common_training_args` | [`training_scripts/base_config.py`](../../training_scripts/base_config.py) |
 | `weights` | `ModelWeightPreset`, `CheckpointEnvelope`, `ConversionReport`, `WEIGHT_CONVERTERS`, `WEIGHT_PRESETS`, `get_converter`, `get_preset`, `list_presets` | [`weights/__init__.py`](../../weights/__init__.py) |
 | `tools` | `sanity.py`, `convert_weights.py`, `infer.py`, `convert_voc_to_coco.py`, `make_dummy_data.py` | [`tools/infer.py`](../../tools/infer.py) |
+| `export_scripts` | `ExportResult`, `export_to_onnx`, `verify_onnx`, `run_family_export` | [`export_scripts/__init__.py`](../../export_scripts/__init__.py) |
