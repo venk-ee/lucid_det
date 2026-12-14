@@ -11,7 +11,7 @@ LucidDet is a pure-PyTorch reimplementation of RTMDet, YOLOX, NanoDet-Plus, and 
 
 ![RTMDet-tiny training on coco8 — 12 epochs](docs/assets/luciddet_training.gif)
 
-*Real fine-tune on `coco8` (4 val images, smoke test), sped up — best val AP 0.657, `best.pth` saved. Flags in [docs/quickstart.md](docs/quickstart.md).*
+*Real fine-tune on `coco8` (4 val images, smoke test), sped up — best val AP 0.657, `best.pth` saved. Command in [Train guide](docs/modes/train.md).*
 
 ## Benchmarks
 
@@ -23,7 +23,7 @@ LucidDet is a pure-PyTorch reimplementation of RTMDet, YOLOX, NanoDet-Plus, and 
 | RTMDet-l | 640×640 | 51.4† | 52.32M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_l) |
 
 † Official checkpoint AP — our weights are conversions of it. Params are LucidDet counts.
-‡ Measured by us with an earlier fix version; final code gave the same result on 300 images. Full re-run pending.
+‡ Measured by us (earlier fix version): 40.9 AP on full COCO val2017; both versions measured 44.56 AP on a 300-image subset. Full re-run pending.
 
 YOLOX, NanoDet-Plus, and YOLOv1: [Models](docs/models/README.md).
 

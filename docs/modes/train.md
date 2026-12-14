@@ -22,6 +22,22 @@ On the bundled `coco8` dataset, the `coco8` flags from [Quickstart](../quickstar
 
 *Real fine-tune of pretrained RTMDet-tiny on `coco8` (4 val images, smoke test), sped up. Best val AP 0.657 (epoch 5), `best.pth` saved.*
 
+```bash
+./train.sh rtmdet \
+  --arch tiny \
+  --load-from checkpoints/rtmdet_tiny.pth \
+  --data-root data/coco8 \
+  --train-img images/train \
+  --train-ann annotations/instances_train.json \
+  --val-img images/val \
+  --val-ann annotations/instances_val.json \
+  --epochs 12 \
+  --batch-size 16 \
+  --workers 0 \
+  --lr 2e-4 \
+  --work-dir work_dirs/demo_ft
+```
+
 ## Shared CLI Flags
 
 Defined in [`training_scripts/common.py`](../../training_scripts/common.py) (`add_common_training_args`):
