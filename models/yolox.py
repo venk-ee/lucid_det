@@ -25,7 +25,7 @@ class YOLOX(SingleStageDetector):
         self,
         arch: str = "s",
         num_classes: int = 80,
-        score_thresh: float = 0.05,
+        score_thresh: float = 0.001,
         nms_thresh: float = 0.65,
         max_num: int = 100,
         frozen_stages: int = -1,
