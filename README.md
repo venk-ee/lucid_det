@@ -17,15 +17,20 @@ LucidDet is a pure-PyTorch reimplementation of RTMDet, YOLOX, NanoDet-Plus, and 
 
 | Model | Input | COCO AP | Params | Pretrained weights |
 | :--- | :--- | :--- | :--- | :--- |
-| RTMDet-tiny | 640×640 | 41.1† (40.9‡) | 4.90M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_tiny) |
-| RTMDet-s | 640×640 | 44.6† | 8.89M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_s) |
-| RTMDet-m | 640×640 | 49.3† | 24.71M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_m) |
-| RTMDet-l | 640×640 | 51.4† | 52.32M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_l) |
+| RTMDet-tiny | 640×640 | 41.1† (40.87‡) | 4.90M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_tiny) |
+| RTMDet-s | 640×640 | 44.6† (44.61‡) | 8.89M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_s) |
+| RTMDet-m | 640×640 | 49.3† (48.91‡) | 24.71M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_m) |
+| RTMDet-l | 640×640 | 51.4† (51.04‡) | 52.32M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/rtmdet_l) |
+| YOLOX-tiny | 416×416 | 32.8† (32.69‡) | 5.06M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/yolox_tiny) |
+| YOLOX-s | 640×640 | 40.5† (40.24‡) | 8.97M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/yolox_s) |
+| YOLOX-m | 640×640 | 46.9† (46.55‡) | 25.33M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/yolox_m) |
+| YOLOX-l | 640×640 | 49.7† (49.56‡) | 54.21M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/yolox_l) |
+| YOLOX-x | 640×640 | 51.1† (50.86‡) | 99.07M | [HF](https://huggingface.co/venk-0/luciddet-weights/tree/main/yolox_x) |
 
 † Official checkpoint AP — our weights are conversions of it. Params are LucidDet counts.
-‡ Measured by us (earlier fix version): 40.9 AP on full COCO val2017; both versions measured 44.56 AP on a 300-image subset. Full re-run pending.
+‡ Measured on full COCO val2017 (5,000 images) at `main` (`bdc5644`) on an RTX 4070 Ti SUPER (`batch_size=16`). `rtmdet_s` and `yolox_s` used local `checkpoints/*.pth`; the other 7 used `venk-0/luciddet-weights` `.pth` files.
 
-YOLOX, NanoDet-Plus, and YOLOv1: [Models](docs/models/README.md).
+NanoDet-Plus and YOLOv1: [Models](docs/models/README.md).
 
 ## Quick Start
 

@@ -25,13 +25,21 @@ checkpoint, as recorded in the `rtmdet_tiny` preset description in
 [`weights/rtmdet.py`](../../weights/rtmdet.py); LucidDet weights are
 strict-load conversions of it.
 
-‡ LucidDet-measured: 40.9 AP (0.40883) on the full 5,000-image COCO
-val2017, from a full-val CPU run of a slightly earlier iteration of the fix
-in [PR #21](https://github.com/venk-ee/lucid_det/pull/21). The final
-simplified code was verified identical on a 300-image subset (AP 0.4456
-for both iterations) and by differential tests. A full-val re-run of the
-final code is pending, so 40.9 should be cited as the earlier-iteration
-measurement, not as a final-code full-val result.
+‡ LucidDet-measured: 40.87 AP (`0.408742`, rounded 40.9) on the full
+5,000-image COCO val2017 at `main` (`bdc5644`, RTX 4070 Ti SUPER,
+`batch_size=16`). The earlier iteration of [PR #21](https://github.com/venk-ee/lucid_det/pull/21)
+measured `0.40883` on CPU; both iterations measured `0.4456` on a 300-image
+subset. Full-val GPU results across all four RTMDet variants:
+
+| Variant | Nov 30 (before PR #21) | `main` (`bdc5644`) | Upstream† |
+| :--- | :--- | :--- | :--- |
+| RTMDet-tiny | 34.52 | 40.87 (`0.408742`) | 41.1 |
+| RTMDet-s | 37.45 | 44.61 (`0.446147`) | 44.6 |
+| RTMDet-m | 44.97 | 48.91 (`0.489134`) | 49.3 |
+| RTMDet-l | 48.63 | 51.04 (`0.510392`) | 51.4 |
+
+`rtmdet_s` used local `checkpoints/rtmdet_s.pth`; `tiny`, `m`, and `l` used
+`venk-0/luciddet-weights` `.pth` files.
 
 ## Root Cause 1: BatchNorm `eps` (0.001 vs 1e-5)
 
@@ -161,11 +169,13 @@ keeps its original negative coordinates.
 - **Subset check.** The final simplified code was verified identical to
   the earlier iteration on a 300-image subset (AP 0.4456 in both cases)
   and covered by differential tests, per the PR (#21) description.
-- **Full-val measurement.** The 0.40883 AP (40.9) figure comes from a
-  full-val CPU run on the full 5,000-image COCO val2017 of the earlier iteration
-  (observed bench elapsed was about 23 minutes in that run; treat that as
-  a bench observation, not a speed claim). The final-code full-val re-run
-  is still pending — see the ‡ footnote above.
+- **Full-val measurement.** Re-run on the full 5,000-image COCO val2017 at
+  `main` (`bdc5644`, RTX 4070 Ti SUPER, `batch_size=16`) measured
+  **0.408742** (`40.87` AP) for RTMDet-tiny, **0.446147** (`44.61`) for
+  RTMDet-s, **0.489134** (`48.91`) for RTMDet-m, and **0.510392** (`51.04`)
+  for RTMDet-l — matching the earlier CPU RTMDet-tiny run (`0.40883`, which
+  took about 23 minutes as a bench observation, not a speed claim). See
+  the ‡ footnote above.
 - **Suite at merge.** PR #21's merge report recorded the full test suite
   as 144 passed, 1 skipped, at merge time.
 
@@ -244,8 +254,8 @@ You can also run the test suite locally with `uv run pytest tests/`
    cases (multi-label flattening, per-level top-k, degenerate and
    negative-coordinate boxes).
 5. **Label every number.** Mark upstream-published vs locally measured
-   results, state the dataset size, and say plainly when a final-code
-   re-run is still pending.
+   results, state the dataset size, commit, and hardware, and say plainly
+   when a final-code re-run is still pending.
 
 Parity is a property of the whole inference path — normalization,
 decoding, and evaluation settings — not just of the weights. AP rose

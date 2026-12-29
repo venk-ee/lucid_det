@@ -4,12 +4,12 @@ Reproduce the full COCO val2017 evaluation of RTMDet-tiny on Kaggle from the
 CLI: a private input dataset carries code, weights, and annotation; a script
 kernel runs the repo evaluator on CPU with no internet; you download the
 metrics file. Expected result: `mAP_50_95` (COCO AP@[0.50:0.95]) around
-**0.409** on the full 5,000-image split. Honest wording: 0.40883 was measured
-with a slightly earlier iteration of the parity fix (final code verified
-identical on a 300-image subset); a final-code full-val re-run is exactly
-what this guide produces — see [RTMDet AP parity](rtmdet_ap_parity.md). The
-CPU run behind that measurement took about 23 minutes: a bench observation,
-not a speed claim. Scoring is unchanged from the [Val guide](../modes/val.md).
+**0.409** on the full 5,000-image split. The earlier parity-fix iteration
+measured `0.40883` on CPU (about 23 minutes: a bench observation, not a
+speed claim); the final code on `main` (`bdc5644`) was subsequently verified
+on GPU at **`0.408742`** (`40.87` AP) — see
+[RTMDet AP parity](rtmdet_ap_parity.md). Scoring is unchanged from the
+[Val guide](../modes/val.md).
 
 ## Why this shape
 
