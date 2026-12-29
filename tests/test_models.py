@@ -253,6 +253,21 @@ def test_rtmdet_bn_eps_matches_syncbn_official() -> None:
     assert model.multi_label is True
 
 
+def test_yolox_defaults_match_megvii_test_cfg() -> None:
+    """Megvii YOLOX test uses conf=0.001; BN eps stays shared ConvModule default 0.001."""
+    import torch.nn as nn
+
+    from models import build_detector
+
+    model = build_detector("yolox", arch="tiny", num_classes=80)
+    eps_values = {m.eps for m in model.modules() if isinstance(m, nn.BatchNorm2d)}
+    assert eps_values == {0.001}
+    # Class-level defaults carry Megvii test_cfg parity (not only TrainConfig).
+    assert model.score_thresh == 0.001
+    assert model.max_num == 100
+    assert model.multi_label is False
+
+
 def test_multiclass_nms_multi_label_flattens_classes() -> None:
     """MMDetection parity: one anchor may emit multiple class detections."""
     from core.nms import multiclass_nms
